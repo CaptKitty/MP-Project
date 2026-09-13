@@ -65,11 +65,12 @@ namespace ProjectX.SectorBattle
         public void Bind(int id, SectorBattlePresentation owner)
         { if (FormationId != id) { FormationId = id; initialized = false; velocity = Vector2.zero; } Owner = owner; }
 
-        public void TriggerAttack(bool faceLeft)
+        public void TriggerAttack(bool faceLeft, Weapon weapon)
         {
             LayeredBattleUnitVisual art = GetComponent<LayeredBattleUnitVisual>();
             if (art == null) return;
-            art.SetHorizontalFacing(faceLeft); art.Attacking = true; art.TriggerLegacyAttack();
+            art.SetHorizontalFacing(faceLeft); art.SetPresentedWeapon(weapon);
+            art.Attacking = true; art.TriggerLegacyAttack();
         }
 
         private void Update()
@@ -83,6 +84,44 @@ namespace ProjectX.SectorBattle
         public void OnPointerExit(PointerEventData eventData) { if (Owner != null) Owner.ClearHover(FormationId); }
         public void OnPointerClick(PointerEventData eventData) { if (Owner != null) { Owner.SelectGroupForFormation(FormationId); Owner.Inspect(FormationId, true); } }
         private void OnDisable() { initialized = false; velocity = Vector2.zero; }
+    }
+
+    public sealed class SectorProjectileVisual : MonoBehaviour
+    {
+        public bool IsEmbedded { get; private set; }
+        public float LaunchedAt { get; private set; }
+        private RectTransform rect;
+        private Vector2 start, end;
+        private float startedAt, duration, arcHeight, angleOffset;
+
+        public void Launch(Vector2 from, Vector2 to, float travelSeconds, float height, float spriteAngleOffset)
+        {
+            if (rect == null) rect = (RectTransform)transform;
+            start = from; end = to; duration = Mathf.Max(.08f, travelSeconds);
+            arcHeight = height; angleOffset = spriteAngleOffset; startedAt = Time.unscaledTime;
+            LaunchedAt = startedAt; IsEmbedded = false;
+            rect.anchoredPosition = start; gameObject.SetActive(true);
+            UpdateVisual(0f);
+        }
+
+        private void Update()
+        {
+            if (IsEmbedded) return;
+            float progress = Mathf.Clamp01((Time.unscaledTime - startedAt) / duration);
+            UpdateVisual(progress);
+            if (progress >= 1f) IsEmbedded = true;
+        }
+
+        private void UpdateVisual(float progress)
+        {
+            Vector2 travel = end - start;
+            Vector2 position = Vector2.Lerp(start, end, progress);
+            position.y += 4f * arcHeight * progress * (1f - progress);
+            rect.anchoredPosition = position;
+            Vector2 tangent = travel + Vector2.up * (4f * arcHeight * (1f - 2f * progress));
+            if (tangent.sqrMagnitude > .001f)
+                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(tangent.y, tangent.x) * Mathf.Rad2Deg + angleOffset);
+        }
     }
 
     public sealed class SectorCommandCardView : MonoBehaviour, IPointerClickHandler
@@ -116,6 +155,8 @@ namespace ProjectX.SectorBattle
         private readonly Dictionary<SectorCoord, RectTransform> sectorRects = new Dictionary<SectorCoord, RectTransform>();
         private readonly Dictionary<SectorCoord, Text> sectorLabels = new Dictionary<SectorCoord, Text>();
         private readonly Dictionary<int, Image> formationViews = new Dictionary<int, Image>();
+        private readonly Dictionary<int, bool> lastUsedRangedWeapon = new Dictionary<int, bool>();
+        private readonly List<Image> projectilePool = new List<Image>();
         private readonly Dictionary<int, SectorCommandCardView> commandCards = new Dictionary<int, SectorCommandCardView>();
         private readonly Dictionary<int, Text> groupBanners = new Dictionary<int, Text>();
         private readonly Dictionary<SectorCampaignBattle, GameObject> markers = new Dictionary<SectorCampaignBattle, GameObject>();
@@ -171,8 +212,10 @@ namespace ProjectX.SectorBattle
         public void OpenViewer(SectorCampaignBattle battle)
         {
             if (battle == null || battle.Simulation is not SectorBattleSimulation) return;
-            if (selected != null && selected != battle) manager?.SetManualTickMode(selected, false);
+            if (selected != null && selected != battle)
+            { manager?.SetManualTickMode(selected, false); DisableProjectiles(); }
             selected = battle; consumedEvents = 0; pinnedId = hoveredId = -1;
+            lastUsedRangedWeapon.Clear();
             selectedGroupId = -1; replayMode = replayPlaying = false; replayIndex = 0;
             SetAutoAdvance(false);
             manager?.SetManualTickMode(battle, true);
@@ -224,7 +267,7 @@ namespace ProjectX.SectorBattle
             viewerRoot != null && viewerRoot.activeInHierarchy;
 
         private void CloseViewer()
-        { SectorCampaignBattle closing = selected; Mapshower.Instance?.ConsumeCurrentMapClick(); manager?.SetManualTickMode(closing, false); RestoreCampaignAfterBattle(); SetAutoAdvance(false); selected = null; selectedGroupId = -1; replayMode = replayPlaying = false; viewerRoot.SetActive(false); inspectorRoot.SetActive(false); if (groupRoot != null) groupRoot.SetActive(false); if (battlePopupRoot != null) battlePopupRoot.SetActive(false); manager?.DismissBattle(closing); }
+        { SectorCampaignBattle closing = selected; Mapshower.Instance?.ConsumeCurrentMapClick(); manager?.SetManualTickMode(closing, false); RestoreCampaignAfterBattle(); SetAutoAdvance(false); selected = null; selectedGroupId = -1; replayMode = replayPlaying = false; DisableProjectiles(); viewerRoot.SetActive(false); inspectorRoot.SetActive(false); if (groupRoot != null) groupRoot.SetActive(false); if (battlePopupRoot != null) battlePopupRoot.SetActive(false); manager?.DismissBattle(closing); }
 
         private void PauseCampaignForBattle()
         {
@@ -416,6 +459,7 @@ namespace ProjectX.SectorBattle
             Image image = AcquireFormation(state.FormationId); image.gameObject.SetActive(true);
             LayeredBattleUnitVisual art = image.GetComponent<LayeredBattleUnitVisual>();
             art.RestoreEquipment(); art.Configure(state.Unit, GetFactionMaterial(state));
+            art.SetPresentedWeapon(PresentedWeapon(state));
             art.SetPresentationFallen(false, 0f); art.SetContinuousCheer(false);
             art.Status = state.Role == SectorFormationRole.Moving ? FormationStatus.Advancing :
                 state.Role == SectorFormationRole.Routing ? FormationStatus.Routing :
@@ -662,10 +706,92 @@ namespace ProjectX.SectorBattle
                 SectorCombatEvent battleEvent = simulation.Events[i];
                 if (battleEvent.Type != SectorPresentationEventType.Attack || !formationViews.TryGetValue(battleEvent.FormationId, out Image image)) continue;
                 SectorFormationPresentationState state = simulation.GetPresentationState().Find(item => item.FormationId == battleEvent.FormationId);
-                if (state != null) image.GetComponent<SectorFormationView>().TriggerAttack(
-                    (int)battleEvent.Sector.Depth < (int)state.Sector.Depth || battleEvent.Sector.Depth == state.Sector.Depth && state.Side == 1);
+                if (state != null)
+                {
+                    bool useRanged = battleEvent.RangedAttack && state.Unit != null && state.Unit.RangedWeapon != null;
+                    Weapon attackWeapon = useRanged ? state.Unit.RangedWeapon : state.Unit != null ? state.Unit.MeleeWeapon : null;
+                    lastUsedRangedWeapon[state.FormationId] = useRanged && state.Ammunition > 0;
+                    image.GetComponent<SectorFormationView>().TriggerAttack(
+                        (int)battleEvent.Sector.Depth < (int)state.Sector.Depth || battleEvent.Sector.Depth == state.Sector.Depth && state.Side == 1,
+                        attackWeapon);
+                }
+                if (battleEvent.RangedAttack) SpawnProjectile(simulation, battleEvent, state);
             }
             consumedEvents = simulation.Events.Count;
+        }
+
+        private Weapon PresentedWeapon(SectorFormationPresentationState state)
+        {
+            if (state == null || state.Unit == null) return null;
+            bool usedRanged = lastUsedRangedWeapon.TryGetValue(state.FormationId, out bool ranged) && ranged;
+            if (usedRanged && state.Ammunition > 0 && state.Unit.RangedWeapon != null) return state.Unit.RangedWeapon;
+            if (lastUsedRangedWeapon.ContainsKey(state.FormationId)) return state.Unit.MeleeWeapon;
+            return state.Ammunition > 0 && state.Unit.RangedWeapon != null ? state.Unit.RangedWeapon : state.Unit.MeleeWeapon;
+        }
+
+        private void SpawnProjectile(SectorBattleSimulation simulation, SectorCombatEvent battleEvent,
+            SectorFormationPresentationState sourceState)
+        {
+            if (sourceState == null || sourceState.Unit == null || sourceState.Unit.RangedWeapon == null ||
+                !formationViews.TryGetValue(battleEvent.FormationId, out Image source) ||
+                !formationViews.TryGetValue(battleEvent.TargetFormationId, out Image target)) return;
+
+            Weapon weapon = sourceState.Unit.RangedWeapon;
+            Image projectile = AcquireProjectile();
+            projectile.sprite = ProjectileSprite(weapon);
+            projectile.color = Color.white; projectile.material = null;
+            projectile.preserveAspect = true; projectile.type = Image.Type.Simple;
+            projectile.rectTransform.sizeDelta = new Vector2(76f, 42f);
+            projectile.transform.SetAsLastSibling();
+            float distance = Vector2.Distance(source.rectTransform.anchoredPosition, target.rectTransform.anchoredPosition);
+            float travelTime = Mathf.Clamp(distance / 620f, .32f, .82f);
+            int scatterSeed = unchecked(battleEvent.Tick * 73856093 ^ battleEvent.FormationId * 19349663 ^
+                battleEvent.TargetFormationId * 83492791);
+            Vector2 impact = target.rectTransform.anchoredPosition + new Vector2(
+                Mathf.Abs(scatterSeed % 31) - 15f, Mathf.Abs(scatterSeed / 31 % 17) - 8f);
+            projectile.GetComponent<SectorProjectileVisual>().Launch(source.rectTransform.anchoredPosition,
+                impact, travelTime, Mathf.Clamp(distance * .10f, 16f, 55f), weapon.BattleProjectileAngleOffset);
+        }
+
+        private Image AcquireProjectile()
+        {
+            for (int i = 0; i < projectilePool.Count; i++)
+                if (projectilePool[i] != null && !projectilePool[i].gameObject.activeSelf) return projectilePool[i];
+            if (projectilePool.Count >= 200)
+            {
+                Image oldest = null; float oldestTime = float.MaxValue;
+                for (int i = 0; i < projectilePool.Count; i++)
+                {
+                    if (projectilePool[i] == null) continue;
+                    SectorProjectileVisual visual = projectilePool[i].GetComponent<SectorProjectileVisual>();
+                    if (visual != null && visual.IsEmbedded && visual.LaunchedAt < oldestTime)
+                    { oldest = projectilePool[i]; oldestTime = visual.LaunchedAt; }
+                }
+                if (oldest != null) return oldest;
+            }
+            GameObject root = new GameObject("Sector Projectile", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(SectorProjectileVisual));
+            root.transform.SetParent(field, false);
+            Image image = root.GetComponent<Image>(); image.raycastTarget = false;
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            projectilePool.Add(image); return image;
+        }
+
+        private static Sprite ProjectileSprite(Weapon weapon)
+        {
+            if (weapon != null && weapon.BattleProjectileSprite != null) return weapon.BattleProjectileSprite;
+            if (weapon != null && weapon.Throwable != null)
+            {
+                SpriteRenderer renderer = weapon.Throwable.GetComponentInChildren<SpriteRenderer>(true);
+                if (renderer != null && renderer.sprite != null) return renderer.sprite;
+            }
+            return GetMarkerSprite();
+        }
+
+        private void DisableProjectiles()
+        {
+            for (int i = 0; i < projectilePool.Count; i++)
+                if (projectilePool[i] != null) projectilePool[i].gameObject.SetActive(false);
         }
 
         private void RefreshInspector()

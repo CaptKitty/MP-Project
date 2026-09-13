@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 02fbfc34276e43cda289482df197db24, type: 3}
-  m_Name: Germania-Teutoberg
+  m_Name: Teutoburg_Germania
   m_EditorClassIdentifier: Assembly-CSharp::ProjectX.SectorBattle.FactionArmyTemplate
   faction: {fileID: 11400000, guid: beef4a4a667d23943a0af4c59ab79f5a, type: 2}
   factionName: Germania

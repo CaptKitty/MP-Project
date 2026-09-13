@@ -31,6 +31,6 @@ MonoBehaviour:
   ammo: 0
   modifier: {fileID: 0}
   rangedUsage: 0
-  armor: 0
+  armor: 25
   shieldFrontEffectiveness: 100
   shieldSideEffectiveness: 0

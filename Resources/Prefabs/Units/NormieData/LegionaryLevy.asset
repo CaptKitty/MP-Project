@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Hastati
   unittype: 2
-  cost: 100
+  cost: 200
   health: 200
   recruitmentTicks: 3
   upkeep: 1
@@ -44,3 +44,4 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 16ba57bdaddde4a4d84a2e70a94b9dfb, type: 3}
   - {fileID: 21300000, guid: 2a17cfdacd044a541970e4e76ba4245d, type: 3}
   Big: 0
+  Huge: 0

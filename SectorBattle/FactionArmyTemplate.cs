@@ -13,5 +13,21 @@ namespace ProjectX.SectorBattle
         public SectorGeneralTactic tactic = SectorGeneralTactic.WingedCenter;
         [Range(4, 8)] public int commandGroupCapacity = 6;
         public List<SectorCustomFormationSpec> formations = new List<SectorCustomFormationSpec>();
+
+        public long TotalFormationCost
+        {
+            get
+            {
+                long total = 0;
+                if (formations == null) return total;
+                for (int i = 0; i < formations.Count; i++)
+                {
+                    SectorCustomFormationSpec formation = formations[i];
+                    if (formation == null || formation.Unit == null) continue;
+                    total += (long)Mathf.Max(0, formation.Count) * Mathf.Max(0, formation.Unit.cost);
+                }
+                return total;
+            }
+        }
     }
 }

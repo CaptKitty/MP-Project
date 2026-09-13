@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Iberian Swordsman
   unittype: 1
-  cost: 50
+  cost: 125
   health: 200
   notLevyable: 0
   levyRole: 0

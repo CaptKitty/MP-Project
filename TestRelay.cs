@@ -668,6 +668,31 @@ public class TestRelay : MonoBehaviour
         }
     }
 
+    public async void ReturnToMainMenu()
+    {
+        ISession session = ActiveSession;
+        if (session != null)
+        {
+            UnsubscribeFromSession(session);
+            ActiveSession = null;
+        }
+
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            NetworkManager.Singleton.Shutdown();
+
+        SceneManager.LoadScene("MenuScene");
+
+        if (session == null) return;
+        try
+        {
+            await session.LeaveAsync();
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Failed to leave the multiplayer session while returning to the main menu: " + exception.Message);
+        }
+    }
+
     private void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;

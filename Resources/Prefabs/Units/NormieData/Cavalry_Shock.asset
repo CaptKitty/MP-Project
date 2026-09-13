@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Averni Cavalry
   unittype: 5
-  cost: 150
+  cost: 75
   health: 400
   notLevyable: 0
   levyRole: 5

@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Hoplite
   unittype: 2
-  cost: 250
+  cost: 325
   health: 200
-  notLevyable: 0
-  levyRole: 1
   recruitmentTicks: 3
   upkeep: 1
+  notLevyable: 0
+  levyRole: 1
   actions: 2
   reactionTime: 10
   flaglist:
@@ -28,7 +28,7 @@ MonoBehaviour:
   RangedWeapon: {fileID: 0}
   MeleeWeapon: {fileID: 11400000, guid: e16ead9d937412544bee2529d13783d3, type: 2}
   Armor: {fileID: 11400000, guid: c6fe3a90079e386418f1370598f70a5f, type: 2}
-  Shield: {fileID: 11400000, guid: 83953234ba2b58a4bb676296c1cf3f5f, type: 2}
+  Shield: {fileID: 11400000, guid: b4e0da9d321b010469779ad65eb9b3ab, type: 2}
   modifierlist: []
   Mercenary: 1
   nativeSkintone: {r: 1, g: 0.5529412, b: 0.39607844, a: 0}
@@ -41,6 +41,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 94f71be92b55b3b4babda2edc54375ff, type: 2}
   bodyparts:
   - {fileID: 21300000, guid: 8fc34586aad3393449b60f6bf1b00eda, type: 3}
-  - {fileID: 21300000, guid: 012308622e6cfaa4f9cedb7452e0c332, type: 3}
+  - {fileID: 21300000, guid: 5c4a7caf017d40f47a25035efd2ad1fe, type: 3}
   - {fileID: 21300000, guid: 3eae1bb9a168ca849b6f4b4d18dd2213, type: 3}
   Big: 0
+  Huge: 0

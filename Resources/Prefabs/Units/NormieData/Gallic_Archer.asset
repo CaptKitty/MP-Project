@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Archer
   unittype: 3
-  cost: 75
+  cost: 100
   health: 300
   notLevyable: 0
   levyRole: 4

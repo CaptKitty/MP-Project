@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Bull Warrior
   unittype: 1
-  cost: 50
+  cost: 150
   health: 200
   notLevyable: 0
   levyRole: 1

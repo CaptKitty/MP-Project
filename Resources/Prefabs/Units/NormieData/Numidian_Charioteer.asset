@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Numidian Charioteer
   unittype: 3
-  cost: 150
+  cost: 75
   health: 400
   notLevyable: 0
   levyRole: 6

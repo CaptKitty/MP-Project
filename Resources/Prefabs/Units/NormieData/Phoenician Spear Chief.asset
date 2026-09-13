@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Hoplite Captain
   unittype: 2
-  cost: 150
+  cost: 500
   health: 300
   notLevyable: 0
   levyRole: 1

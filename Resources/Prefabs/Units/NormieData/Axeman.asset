@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Axeman
   unittype: 1
-  cost: 100
-  health: 300
+  cost: 150
+  health: 200
   recruitmentTicks: 3
   upkeep: 2
   notLevyable: 0
@@ -44,3 +44,4 @@ MonoBehaviour:
   - {fileID: 21300000, guid: a5b56156d766ec549940a72bc1bdec16, type: 3}
   - {fileID: 21300000, guid: 81cb0454a27daf34d9b550739b4e5b88, type: 3}
   Big: 0
+  Huge: 0

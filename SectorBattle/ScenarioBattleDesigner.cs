@@ -27,6 +27,8 @@ namespace ProjectX.SectorBattle
             public Transform Composition;
             public GameObject Prototype;
             public Button AddButton;
+            public Text ArmyCostText;
+            public string ArmyCostTemplate = "<ArmyCost>";
             public FactionArmyTemplate[] Templates;
             public Faction Faction;
             public readonly List<Row> Rows = new List<Row>();
@@ -75,9 +77,13 @@ namespace ProjectX.SectorBattle
         private void BindTeam(Team team, Transform root, GameObject sharedPrototype = null)
         {
             if (root == null) { Debug.LogError("ScenarioBattleDesigner: Team " + team.Side + " was not found."); return; }
-            team.TemplatePicker = root.Find("Header/Prefab/PrefabPicker")?.GetComponent<Dropdown>();
-            team.FactionPicker = root.Find("Header/Faction/FactionPicker")?.GetComponent<Dropdown>();
-            team.TacticPicker = root.Find("Header/Tactic")?.GetComponent<Dropdown>();
+            Transform header = root.Find("Header");
+            team.TemplatePicker = FindDescendant<Dropdown>(header, "PrefabPicker");
+            team.FactionPicker = FindDescendant<Dropdown>(header, "FactionPicker");
+            team.TacticPicker = FindDescendant<Dropdown>(header, "TacticPicker");
+            team.ArmyCostText = FindDescendant<Text>(header, "ActualArmyCostNumber");
+            if (team.ArmyCostText != null)
+                team.ArmyCostTemplate = string.IsNullOrEmpty(team.ArmyCostText.text) ? "<ArmyCost>" : team.ArmyCostText.text;
             team.Composition = root.Find("ArmyComposition");
             if (team.Composition == null || team.Composition.childCount == 0) return;
             GameObject localPrototype = team.Composition.GetChild(0).gameObject;
@@ -146,7 +152,7 @@ namespace ProjectX.SectorBattle
             GameObject root = Instantiate(team.Prototype, team.Composition);
             root.name = "ArmyUnit - " + UnitName(unit); root.SetActive(true);
             RectTransform rect = root.GetComponent<RectTransform>();
-            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, 425f - team.Rows.Count * 55f);
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, 375f - team.Rows.Count * 55f);
             Row row = new Row { Root = root, Unit = unit, Lane = lane };
             row.UnitPicker = root.transform.Find("UnitSelector")?.GetComponent<Dropdown>();
             row.Amount = root.transform.Find("UnitAmount")?.GetComponent<InputField>();
@@ -166,8 +172,13 @@ namespace ProjectX.SectorBattle
                 row.LanePicker.onValueChanged.AddListener(i => row.Lane = (BattleLane)Mathf.Clamp(i, 0, 4));
             }
             if (row.Amount != null) row.Amount.SetTextWithoutNotify(Mathf.Max(1, amount).ToString());
-            if (row.UnitPicker != null) row.UnitPicker.onValueChanged.AddListener(i => { row.Unit = ValidUnit(i); RefreshPortrait(team, row); });
-            if (row.Amount != null) row.Amount.onEndEdit.AddListener(value => { NormalizeAmount(row, value); UpdateStartButton(); });
+            if (row.UnitPicker != null) row.UnitPicker.onValueChanged.AddListener(i =>
+            { row.Unit = ValidUnit(i); RefreshPortrait(team, row); UpdateArmyCost(team); UpdateStartButton(); });
+            if (row.Amount != null)
+            {
+                row.Amount.onValueChanged.AddListener(value => UpdateArmyCost(team));
+                row.Amount.onEndEdit.AddListener(value => { NormalizeAmount(row, value); UpdateArmyCost(team); UpdateStartButton(); });
+            }
             if (remove != null) remove.onClick.AddListener(() => RemoveRow(team, row));
             if (portraitHost != null)
             {
@@ -177,7 +188,7 @@ namespace ProjectX.SectorBattle
                 row.Portrait = artObject.GetComponent<Image>();
                 artObject.GetComponent<ScenarioUnitHover>().Bind(() => BeginHover(team, row), EndHover);
             }
-            team.Rows.Add(row); RefreshPortrait(team, row); RefreshRowPositions(team); UpdateStartButton();
+            team.Rows.Add(row); RefreshPortrait(team, row); RefreshRowPositions(team); UpdateArmyCost(team); UpdateStartButton();
         }
 
         private void SelectFaction(Team team, int index)
@@ -202,22 +213,39 @@ namespace ProjectX.SectorBattle
         }
 
         private void RemoveRow(Team team, Row row)
-        { HideTooltip(); team.Rows.Remove(row); Destroy(row.Root); RefreshRowPositions(team); UpdateStartButton(); }
+        { HideTooltip(); team.Rows.Remove(row); Destroy(row.Root); RefreshRowPositions(team); UpdateArmyCost(team); UpdateStartButton(); }
 
         private void ClearRows(Team team)
-        { HideTooltip(); foreach (Row row in team.Rows) if (row.Root != null) Destroy(row.Root); team.Rows.Clear(); RefreshRowPositions(team); }
+        { HideTooltip(); foreach (Row row in team.Rows) if (row.Root != null) Destroy(row.Root); team.Rows.Clear(); RefreshRowPositions(team); UpdateArmyCost(team); }
+
+        private void UpdateArmyCost(Team team)
+        {
+            if (team == null || team.ArmyCostText == null) return;
+            long total = 0;
+            foreach (Row row in team.Rows)
+            {
+                if (row == null || row.Unit == null) continue;
+                int amount = 0;
+                if (row.Amount != null) int.TryParse(row.Amount.text, out amount);
+                total += (long)Mathf.Max(0, amount) * Mathf.Max(0, row.Unit.cost);
+            }
+            string template = string.IsNullOrEmpty(team.ArmyCostTemplate) ? "<ArmyCost>" : team.ArmyCostTemplate;
+            team.ArmyCostText.text = template.Contains("<ArmyCost>")
+                ? template.Replace("<ArmyCost>", total.ToString())
+                : total.ToString();
+        }
 
         private static void RefreshRowPositions(Team team)
         {
             for (int i = 0; i < team.Rows.Count; i++)
             {
                 RectTransform row = team.Rows[i].Root != null ? team.Rows[i].Root.GetComponent<RectTransform>() : null;
-                if (row != null) row.anchoredPosition = new Vector2(row.anchoredPosition.x, 425f - i * 55f);
+                if (row != null) row.anchoredPosition = new Vector2(row.anchoredPosition.x, 375f - i * 55f);
             }
             if (team.AddButton != null)
             {
                 RectTransform add = team.AddButton.GetComponent<RectTransform>();
-                add.anchoredPosition = new Vector2(0f, 425f - team.Rows.Count * 55f);
+                add.anchoredPosition = new Vector2(0f, 375f - team.Rows.Count * 55f);
                 team.AddButton.transform.SetAsLastSibling();
             }
         }
@@ -288,6 +316,14 @@ namespace ProjectX.SectorBattle
 
         private static void SetOptions(Dropdown dropdown, IEnumerable<string> options)
         { if (dropdown == null) return; dropdown.ClearOptions(); dropdown.AddOptions(options.ToList()); dropdown.RefreshShownValue(); }
+        private static T FindDescendant<T>(Transform root, string objectName) where T : Component
+        {
+            if (root == null) return null;
+            Transform[] descendants = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < descendants.Length; i++)
+                if (descendants[i].name == objectName && descendants[i].TryGetComponent(out T component)) return component;
+            return null;
+        }
         private static IEnumerable<string> TacticNames()
         { yield return "Player"; yield return "Winged Center"; yield return "Focused Center"; yield return "Double Envelopment"; yield return "Single Flank"; }
         private static IEnumerable<string> LaneNames()

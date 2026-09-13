@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: SpearChucker
   unittype: 3
-  cost: 50
+  cost: 25
   health: 100
   notLevyable: 0
   levyRole: 4

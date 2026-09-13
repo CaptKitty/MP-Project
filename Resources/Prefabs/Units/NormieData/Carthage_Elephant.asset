@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: War Elephant
   unittype: 2
-  cost: 150
+  cost: 450
   health: 600
   recruitmentTicks: 3
   upkeep: 2
@@ -39,5 +39,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 94f71be92b55b3b4babda2edc54375ff, type: 2}
   bodyparts:
   - {fileID: 21300000, guid: 820d10ebdc9395a41a0b48f5a2d32a7f, type: 3}
+  - {fileID: 0}
+  - {fileID: 0}
   Big: 0
   Huge: 1

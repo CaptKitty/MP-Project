@@ -32,7 +32,7 @@ namespace ProjectX.SectorBattle
         {
             public SectorFormation Attacker, Target;
             public SectorCoord TargetSector;
-            public bool Flanking, RearAttack, Ranged;
+            public bool Flanking, RearAttack, Ranged, RangedSupport;
         }
 
         private readonly Dictionary<SectorCoord, SectorState> sectors = new Dictionary<SectorCoord, SectorState>();
@@ -221,6 +221,7 @@ namespace ProjectX.SectorBattle
             List<Attack> attacks = new List<Attack>();
             presentationFlankTargets.Clear(); presentationRearAttackers.Clear();
             HashSet<int> committedFlankAttackers = new HashSet<int>();
+            HashSet<int> committedRangedAttackers = new HashSet<int>();
             List<SectorState> ordered = OrderedSectors();
             foreach (SectorState sector in ordered)
             {
@@ -232,7 +233,8 @@ namespace ProjectX.SectorBattle
                 AddFlankAttacks(attacks, sector, 0, activeB, committedFlankAttackers);
                 AddFlankAttacks(attacks, sector, 1, activeA, committedFlankAttackers);
             }
-            AddRangedSupport(attacks, ordered);
+            AddAdjacentRangedEngagements(attacks, ordered, committedRangedAttackers);
+            AddRangedSupport(attacks, ordered, committedRangedAttackers);
             attacks.Sort((a, b) => { int id = a.Attacker.Id.CompareTo(b.Attacker.Id); return id != 0 ? id : a.Target.Id.CompareTo(b.Target.Id); });
             return attacks;
         }
@@ -311,12 +313,61 @@ namespace ProjectX.SectorBattle
             return best;
         }
 
-        private void AddRangedSupport(List<Attack> attacks, List<SectorState> ordered)
+        private void AddAdjacentRangedEngagements(List<Attack> attacks, List<SectorState> ordered,
+            HashSet<int> committedAttackers)
+        {
+            for (int sourceIndex = 0; sourceIndex < ordered.Count; sourceIndex++)
+            {
+                SectorState source = ordered[sourceIndex];
+                SectorControl sourceControl = Control(source);
+                if (sourceControl != SectorControl.SideA && sourceControl != SectorControl.SideB) continue;
+                int sourceSide = sourceControl == SectorControl.SideA ? 0 : 1;
+
+                List<SectorCoord> neighbours = MovementNeighbours(source.Coordinate);
+                for (int n = 0; n < neighbours.Count; n++)
+                {
+                    SectorCoord targetCoord = neighbours[n];
+                    if (source.Coordinate.CompareTo(targetCoord) >= 0) continue; // resolve each pair once
+                    SectorState target = sectors[targetCoord];
+                    SectorControl targetControl = Control(target);
+                    if (targetControl != (sourceSide == 0 ? SectorControl.SideB : SectorControl.SideA)) continue;
+
+                    AddAdjacentRangedVolley(attacks, source, sourceSide, target, 1 - sourceSide, committedAttackers);
+                    AddAdjacentRangedVolley(attacks, target, 1 - sourceSide, source, sourceSide, committedAttackers);
+                }
+            }
+        }
+
+        private void AddAdjacentRangedVolley(List<Attack> attacks, SectorState source, int side,
+            SectorState target, int targetSide, HashSet<int> committedAttackers)
+        {
+            List<SectorFormation> ranged = CombatCapable(source, side);
+            ranged.RemoveAll(item => item.Moving || !item.Ranged || item.Ammunition == 0 || committedAttackers.Contains(item.Id));
+            ranged.Sort(CompareFormation);
+            int count = Math.Min(FrontageForSide(source, side, ranged), ranged.Count);
+            if (count <= 0) return;
+
+            List<SectorFormation> defenders = OrderedParticipants(target, targetSide, false);
+            if (defenders.Count == 0) return;
+            for (int i = 0; i < count; i++)
+            {
+                SectorFormation attacker = ranged[i];
+                SectorFormation defender = defenders[i % defenders.Count];
+                attacks.Add(new Attack { Attacker = attacker, Target = defender,
+                    TargetSector = target.Coordinate, Ranged = true, RangedSupport = false });
+                committedAttackers.Add(attacker.Id);
+            }
+            LogOnce(source.Coordinate + " exchanges ranged fire with " + target.Coordinate +
+                " (" + count + "/" + FrontageForSide(source, side, ranged) + " frontage for Side " + SideName(side) + ")");
+        }
+
+        private void AddRangedSupport(List<Attack> attacks, List<SectorState> ordered,
+            HashSet<int> committedAttackers)
         {
             foreach (SectorFormation ranged in formations)
             {
                 if (!ranged.Active || ranged.Moving || !ranged.Ranged || ranged.Ammunition == 0 ||
-                    Control(sectors[ranged.Sector]) == SectorControl.Contested) continue;
+                    committedAttackers.Contains(ranged.Id) || Control(sectors[ranged.Sector]) == SectorControl.Contested) continue;
                 SectorState target = null;
                 foreach (SectorCoord candidate in SectorsInRange(ranged.Sector, Math.Max(1, rules.rangedAdjacentRange)))
                     if (Control(sectors[candidate]) == SectorControl.Contested && HasEnemy(sectors[candidate], ranged.Side))
@@ -324,7 +375,9 @@ namespace ProjectX.SectorBattle
                 if (target == null) continue;
                 List<SectorFormation> enemies = CombatCapable(target, 1 - ranged.Side);
                 enemies.Sort(CompareFormation); if (enemies.Count == 0) continue;
-                attacks.Add(new Attack { Attacker = ranged, Target = enemies[0], TargetSector = target.Coordinate, Ranged = true });
+                attacks.Add(new Attack { Attacker = ranged, Target = enemies[0], TargetSector = target.Coordinate,
+                    Ranged = true, RangedSupport = true });
+                committedAttackers.Add(ranged.Id);
             }
         }
 
@@ -339,6 +392,7 @@ namespace ProjectX.SectorBattle
                 int value = AttackDamage(attack);
                 Emit(SectorPresentationEventType.Attack, attack.Attacker, attack.Target, attack.TargetSector, string.Empty);
                 events[events.Count - 1].Damage = value;
+                events[events.Count - 1].RangedAttack = attack.Ranged;
                 if (!damage.ContainsKey(attack.Target.Id)) damage[attack.Target.Id] = 0;
                 damage[attack.Target.Id] += value;
                 if (value > 0)
@@ -351,7 +405,7 @@ namespace ProjectX.SectorBattle
                 if (HasTag(attack.Attacker, "Disciplined")) exhaustion = exhaustion * rules.disciplinedExhaustionPercent / 100;
                 SectorAbilityContext exhaustionContext = new SectorAbilityContext { Simulation = this,
                     Formation = attack.Attacker, Target = attack.Target, Sector = sectors[attack.TargetSector],
-                    Flanking = attack.Flanking, RangedSupport = attack.Ranged };
+                    Flanking = attack.Flanking, RangedSupport = attack.RangedSupport };
                 foreach (ISectorCombatAbility ability in abilities)
                     exhaustion = ability.ModifyExhaustionPercent(exhaustionContext, exhaustion);
                 attack.Attacker.Exhaustion = Math.Min(1000, attack.Attacker.Exhaustion + exhaustion);
@@ -389,9 +443,9 @@ namespace ProjectX.SectorBattle
             if (HasFriendlyWarchief(attacker.Side, battleSector)) percent = percent * rules.warchiefCombatPercent / 100;
             if (attacker.WarcryTicks > 0) percent = percent * rules.warcryCombatPercent / 100;
             SectorAbilityContext context = new SectorAbilityContext { Simulation = this, Formation = attacker,
-                Target = attack.Target, Sector = battleSector, Flanking = attack.Flanking, RangedSupport = attack.Ranged };
+                Target = attack.Target, Sector = battleSector, Flanking = attack.Flanking, RangedSupport = attack.RangedSupport };
             foreach (ISectorCombatAbility ability in abilities) percent = ability.ModifyDamagePercent(context, percent);
-            if (attack.Ranged) percent = percent * rules.rangedSupportDamagePercent / 100;
+            if (attack.RangedSupport) percent = percent * rules.rangedSupportDamagePercent / 100;
 
             // Exhaustion slows the effective attack rate instead of directly reducing the damage of each strike.
             int attackSpeedPercent = Math.Max(25, 100 - attacker.Exhaustion / 12);
@@ -654,7 +708,7 @@ namespace ProjectX.SectorBattle
                     Unit = formation.Source, DisplayName = formation.Combat != null ? formation.Combat.DisplayName : formation.Source.name,
                     Sector = formation.Sector, TargetSector = target, Role = roles[formation.Id], State = formation.State,
                     Strength = formation.Strength, MaximumStrength = formation.Combat != null ? formation.Combat.Strength : formation.Strength,
-                    Morale = formation.Morale, Exhaustion = formation.Exhaustion,
+                    Ammunition = formation.Ammunition, Morale = formation.Morale, Exhaustion = formation.Exhaustion,
                     MovementTicksRemaining = formation.MovementTicksRemaining, MovementTicksTotal = formation.MovementTicksTotal,
                     MovementProgress = formation.Moving && formation.MovementTicksTotal > 0
                         ? 1f - (float)formation.MovementTicksRemaining / formation.MovementTicksTotal : 1f });

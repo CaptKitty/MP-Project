@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Tribesman Chief
   unittype: 1
-  cost: 125
+  cost: 275
   health: 400
   recruitmentTicks: 3
   upkeep: 2

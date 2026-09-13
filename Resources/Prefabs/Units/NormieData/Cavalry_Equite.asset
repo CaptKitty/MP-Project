@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Equites
   unittype: 4
-  cost: 125
+  cost: 100
   health: 300
   recruitmentTicks: 3
   upkeep: 1

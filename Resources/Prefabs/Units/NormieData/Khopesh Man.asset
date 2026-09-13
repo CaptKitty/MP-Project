@@ -15,7 +15,7 @@ MonoBehaviour:
   spot: {x: 0, y: 0, z: 0}
   unitname: Khopesh Man
   unittype: 1
-  cost: 100
+  cost: 125
   health: 200
   notLevyable: 0
   levyRole: 3

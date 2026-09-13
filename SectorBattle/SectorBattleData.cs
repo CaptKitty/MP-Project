@@ -83,6 +83,7 @@ namespace ProjectX.SectorBattle
         public int FormationId = -1;
         public int TargetFormationId = -1;
         public int Damage;
+        public bool RangedAttack;
         public SectorCoord Sector;
         public string Message;
         public override string ToString() => !string.IsNullOrEmpty(Message) ? "T" + Tick + " " + Message :
@@ -102,6 +103,7 @@ namespace ProjectX.SectorBattle
         public SectorFormationState State;
         public int Strength;
         public int MaximumStrength;
+        public int Ammunition;
         public int Morale;
         public int Exhaustion;
         public int MovementTicksRemaining;

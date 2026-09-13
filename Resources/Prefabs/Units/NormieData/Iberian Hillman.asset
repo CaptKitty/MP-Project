@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Hillman
   unittype: 1
-  cost: 75
+  cost: 175
   health: 300
   notLevyable: 0
   levyRole: 0

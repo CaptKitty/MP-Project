@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Numidian Skirmisher
   unittype: 3
-  cost: 75
+  cost: 50
   health: 150
   notLevyable: 0
   levyRole: 4

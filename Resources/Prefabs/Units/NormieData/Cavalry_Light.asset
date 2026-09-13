@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitname: Light Cavalry
   unittype: 4
-  cost: 125
+  cost: 200
   health: 400
   notLevyable: 0
   levyRole: 2

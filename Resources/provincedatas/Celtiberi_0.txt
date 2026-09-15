@@ -11,6 +11,9 @@ Location ={
 222
 342
 }
+Region ={
+Celtiberia
+}
 Population ={
 0
 

@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4dd5b38080a1014389d797edcc1f6da, type: 3}
+  m_Name: Arminius_Teutoberg
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectX.SectorBattle.SectorBattleScenario
+  scenarioName: Teutoburg
+  teamA: {fileID: 11400000, guid: 54e9a8e2cd560774ea77d464d5682138, type: 2}
+  teamB: {fileID: 11400000, guid: b57531586ca4ddd4b8468e32e0cd4ef5, type: 2}
+  mapType: 2
+  teamAPlayerControlled: 1
+  teamBPlayerControlled: 0
+  seed: 1

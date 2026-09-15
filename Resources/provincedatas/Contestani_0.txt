@@ -12,7 +12,7 @@ Location ={
 290
 }
 Region ={
-New Carthage
+Iberia
 }
 Population ={
 0
@@ -20,6 +20,6 @@ Population ={
 }
 Owner ={
 Normal ={
-New Carthage
+Spain
 }
 }

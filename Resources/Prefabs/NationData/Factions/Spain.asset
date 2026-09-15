@@ -40,8 +40,9 @@ MonoBehaviour:
   Flaglist:
   - Decentralized
   - Barbarian
-  - Braindead
+  - NBraindead
   factionTheme: {fileID: 11400000, guid: bc69b654c6f349c40b5b5b11dff99548, type: 2}
+  assemblyName: 
   content:
     units: []
     buildings: []
@@ -51,7 +52,9 @@ MonoBehaviour:
     AllegianceType: Tribe
     allegiances:
     - {fileID: 11400000, guid: d1120000000000000000000000000012, type: 2}
-    holdingEconomyModifiers: []
+    classEconomicModifiers: []
     levies: []
     laws: []
+  unitReplacements: []
+  buildingReplacements: []
   Income: 500

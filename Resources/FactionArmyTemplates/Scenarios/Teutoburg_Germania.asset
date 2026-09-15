@@ -15,7 +15,7 @@ MonoBehaviour:
   faction: {fileID: 11400000, guid: beef4a4a667d23943a0af4c59ab79f5a, type: 2}
   factionName: Germania
   generalName: General
-  tactic: 2
+  tactic: 0
   commandGroupCapacity: 6
   formations:
   - Unit: {fileID: 11400000, guid: 47df4b1323052964c82b10d37a0c945a, type: 2}

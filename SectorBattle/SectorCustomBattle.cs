@@ -77,6 +77,25 @@ namespace ProjectX.SectorBattle
             return simulation;
         }
 
+        public static SectorBattleSimulation PrepareScenario(SectorBattleScenario scenario,
+            SectorBattleRules rules = null)
+        {
+            if (scenario == null) throw new ArgumentNullException(nameof(scenario));
+            if (!scenario.IsPlayable)
+                throw new InvalidOperationException("A sector battle scenario requires two army templates containing at least one valid formation each.");
+
+            FactionArmyTemplate a = scenario.teamA;
+            FactionArmyTemplate b = scenario.teamB;
+            SectorBattleSimulation simulation = PrepareGenerated(a.formations, b.formations,
+                unchecked((ulong)Math.Max(0L, scenario.seed)),
+                Mathf.Clamp(a.commandGroupCapacity, 4, 8), Mathf.Clamp(b.commandGroupCapacity, 4, 8),
+                string.IsNullOrWhiteSpace(a.generalName) ? "Team A General" : a.generalName,
+                string.IsNullOrWhiteSpace(b.generalName) ? "Team B General" : b.generalName,
+                a.tactic, b.tactic, scenario.teamAPlayerControlled, scenario.teamBPlayerControlled, rules);
+            simulation.ApplyMapType(scenario.mapType);
+            return simulation;
+        }
+
         private static void AddGenerated(BattleSimulationRequest request, IReadOnlyList<SectorCustomFormationSpec> specs, int side, ref int id,
             Dictionary<int, int> requestedGroups)
         {

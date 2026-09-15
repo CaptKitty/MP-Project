@@ -11,12 +11,15 @@ Location ={
 161
 345
 }
+Region ={
+Celtiberia
+}
 Population ={
 0
 
 }
 Owner ={
 Normal ={
-Galicia
+Celtici
 }
 }

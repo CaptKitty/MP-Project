@@ -1,4 +1,4 @@
-Province ={
+3Province ={
 Name ={
 Turduli Oppidani_0
 }
@@ -11,12 +11,15 @@ Location ={
 103
 337
 }
+Region ={
+Celtici
+}
 Population ={
 0
 
 }
 Owner ={
 Normal ={
-Galicia
+Celtici
 }
 }

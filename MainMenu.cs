@@ -10,11 +10,14 @@ public class MainMenu : MonoBehaviour
     public GameObject Canvas1, Canvas2, ButtonA, ButtonB, Main, Multi;
     private void Start()
     {
-        if (SceneManager.GetActiveScene().name != "ScenarioScene") return;
+        string scene = SceneManager.GetActiveScene().name;
+        if (scene != "ScenarioScene" && scene != "SinglePlayerScene") return;
         if (ProjectX.SectorBattle.SectorBattleCampaignManager.Instance == null)
             gameObject.AddComponent<ProjectX.SectorBattle.SectorBattleCampaignManager>();
-        if (GetComponent<ProjectX.SectorBattle.ScenarioBattleDesigner>() == null)
+        if (scene == "ScenarioScene" && GetComponent<ProjectX.SectorBattle.ScenarioBattleDesigner>() == null)
             gameObject.AddComponent<ProjectX.SectorBattle.ScenarioBattleDesigner>();
+        if (scene == "SinglePlayerScene" && GetComponent<ProjectX.SectorBattle.SinglePlayerCampaignMenu>() == null)
+            gameObject.AddComponent<ProjectX.SectorBattle.SinglePlayerCampaignMenu>();
     }
     public void JoinHost()
     {

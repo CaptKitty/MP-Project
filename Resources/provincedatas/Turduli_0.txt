@@ -11,12 +11,15 @@ Location ={
 138
 306
 }
+Region ={
+New Carthage
+}
 Population ={
 0
 
 }
 Owner ={
 Normal ={
-Spain
+New Carthage
 }
 }

@@ -11,12 +11,15 @@ Location ={
 103
 291
 }
+Region ={
+Celtici
+}
 Population ={
 0
 
 }
 Owner ={
 Normal ={
-Spain
+Celtici
 }
 }

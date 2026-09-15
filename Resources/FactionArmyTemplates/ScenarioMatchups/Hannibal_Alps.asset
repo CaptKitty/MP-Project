@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4dd5b38080a1014389d797edcc1f6da, type: 3}
+  m_Name: Hannibal_Alps
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectX.SectorBattle.SectorBattleScenario
+  scenarioName: Crossing the Alps
+  scenarioId: 
+  teamA: {fileID: 11400000, guid: 99f2e3478e6954f47b2830cc623fe63e, type: 2}
+  teamB: {fileID: 11400000, guid: 8a0771ad34d5dc2478fbaf2fb488ef03, type: 2}
+  mapType: 1
+  teamAPlayerControlled: 1
+  teamBPlayerControlled: 0
+  seed: 1

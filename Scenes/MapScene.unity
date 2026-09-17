@@ -18395,10 +18395,50 @@ MonoBehaviour:
   - name: Celtici
     ownerIdentity:
       serializedVersion: 2
-      rgba: 12674013
+      rgba: 2726962
     IsPlayer: 0
     armies: []
     faction: {fileID: 11400000, guid: ba79645c06422964fb6bd8317ce2841f, type: 2}
+    civilization: {fileID: 11400000, guid: 8d7a45049330e4a4b9bf22fc7794db3e, type: 2}
+    culture: {fileID: 11400000, guid: d5b5217bda1346d44afc2ae0d3ef8b00, type: 2}
+    religion: {fileID: 0}
+    nationalbrainy: {fileID: 0}
+    TributaryMasterName: 
+    PeaceTreatyNationNames: []
+    WarNationNames: []
+    TotalWarNationNames: []
+    LastWarDeclarationTurn: -1000
+    NextAIDiplomacyTurn: 0
+    PendingPeaceOfferFrom: 
+    PendingPeaceTerms: 0
+    Manpower: 0
+    Gold: 500
+    ArmyNumber: 0
+    NextAIInfrastructureTurn: 0
+    AIInfrastructureIntervalTurns: 12
+    NextAIEconomyTurn: 0
+    NextAICoordinationTurn: 0
+    LastGrossIncome: 0
+    LastUnitUpkeep: 0
+    UpkeepDebt: 0
+    laws: []
+    politicalGroups: []
+    allegiances: []
+    startingAllegiancesAssigned: 0
+    politicalProposals: []
+    activeEdicts: []
+    latestPassedEdict: 
+    levyRecoveryBoostTicks: 0
+    levyRecoveryBonusPerTick: 0
+    LevyLawPermille: 200
+    AIMinimumCampaignArmySize: 10
+  - name: Iberia
+    ownerIdentity:
+      serializedVersion: 2
+      rgba: 10410967
+    IsPlayer: 0
+    armies: []
+    faction: {fileID: 11400000, guid: a86648bbf21da8846b51d4fea642d24c, type: 2}
     civilization: {fileID: 11400000, guid: 8d7a45049330e4a4b9bf22fc7794db3e, type: 2}
     culture: {fileID: 11400000, guid: d5b5217bda1346d44afc2ae0d3ef8b00, type: 2}
     religion: {fileID: 0}

@@ -65,6 +65,7 @@ public class TestRelay : MonoBehaviour
     private bool isFindingSession;
     private InputField multiplayerPlayerName;
     private Button multiplayerFindLobby;
+    private Button multiplayerHostLobby;
     private Button multiplayerEnterGame;
     private GameObject multiplayerLobbyTemplate;
     private Transform multiplayerLobbyRoot;
@@ -141,6 +142,7 @@ public class TestRelay : MonoBehaviour
 
         GameObject playerNameObject = FindSceneObject("PlayerName");
         GameObject findLobbyObject = FindSceneObject("Find Lobby");
+        GameObject hostLobbyObject = FindSceneObject("Host Lobby");
         GameObject enterGameObject = FindSceneObject("Enter Game");
         GameObject currentLobbyObject = FindSceneObject("CurrentLobby");
         if (playerNameObject == null || findLobbyObject == null || enterGameObject == null || currentLobbyObject == null)
@@ -151,6 +153,7 @@ public class TestRelay : MonoBehaviour
 
         multiplayerPlayerName = playerNameObject.GetComponent<InputField>();
         multiplayerFindLobby = findLobbyObject.GetComponent<Button>();
+        multiplayerHostLobby = hostLobbyObject != null ? hostLobbyObject.GetComponent<Button>() : null;
         multiplayerEnterGame = enterGameObject.GetComponent<Button>();
         multiplayerLobbyRoot = currentLobbyObject.transform;
         multiplayerLobbyTemplate = FindSceneObject("PlayerTemplate");
@@ -172,6 +175,12 @@ public class TestRelay : MonoBehaviour
             multiplayerFindLobby.onClick.RemoveListener(FindOrHostPublicSession);
             multiplayerFindLobby.onClick.AddListener(FindOrHostPublicSession);
             multiplayerFindLobby.interactable = ActiveSession == null && !isFindingSession;
+        }
+        if (multiplayerHostLobby != null)
+        {
+            multiplayerHostLobby.onClick.RemoveListener(HostPublicSession);
+            multiplayerHostLobby.onClick.AddListener(HostPublicSession);
+            multiplayerHostLobby.interactable = ActiveSession == null && !isFindingSession;
         }
         if (multiplayerEnterGame != null)
         {
@@ -206,6 +215,7 @@ public class TestRelay : MonoBehaviour
         if (isFindingSession || ActiveSession != null) return;
         isFindingSession = true;
         if (multiplayerFindLobby != null) multiplayerFindLobby.interactable = false;
+        if (multiplayerHostLobby != null) multiplayerHostLobby.interactable = false;
         try
         {
             await EnsureServicesReady();
@@ -252,6 +262,52 @@ public class TestRelay : MonoBehaviour
         {
             isFindingSession = false;
             if (multiplayerFindLobby != null) multiplayerFindLobby.interactable = ActiveSession == null;
+            if (multiplayerHostLobby != null) multiplayerHostLobby.interactable = ActiveSession == null;
+            if (multiplayerEnterGame != null) multiplayerEnterGame.interactable = ActiveSession != null;
+        }
+    }
+
+    /// <summary>Creates a fresh campaign lobby immediately, without searching matchmaking first.</summary>
+    public async void HostPublicSession()
+    {
+        if (isFindingSession || ActiveSession != null) return;
+        isFindingSession = true;
+        if (multiplayerFindLobby != null) multiplayerFindLobby.interactable = false;
+        if (multiplayerHostLobby != null) multiplayerHostLobby.interactable = false;
+
+        try
+        {
+            await EnsureServicesReady();
+            ConfigureTransportForPlatform();
+
+            SessionOptions sessionOptions = CreateCampaignSessionOptions();
+            sessionOptions.PlayerProperties = new Dictionary<string, PlayerProperty>
+            {
+                { PlayerNameProperty, new PlayerProperty(SanitizePlayerName(pendingPlayerName), VisibilityPropertyOptions.Public) },
+                { PlayerFactionProperty, new PlayerProperty(GetSelectedFactionName(), VisibilityPropertyOptions.Public) }
+            };
+
+            ActiveSession = await MultiplayerService.Instance.CreateSessionAsync(sessionOptions);
+            SubscribeToSession(ActiveSession);
+            JoinCodeTextStuff = ActiveSession.Code;
+            if (JoinCodeStuff.Instance != null && JoinCodeStuff.Instance.Texty != null)
+                JoinCodeStuff.Instance.Texty.text = ActiveSession.Code;
+
+            Debug.Log("Created and hosted campaign session " + ActiveSession.Code);
+            RefreshLobbyRows();
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            ActiveSession = null;
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                NetworkManager.Singleton.Shutdown();
+        }
+        finally
+        {
+            isFindingSession = false;
+            if (multiplayerFindLobby != null) multiplayerFindLobby.interactable = ActiveSession == null;
+            if (multiplayerHostLobby != null) multiplayerHostLobby.interactable = ActiveSession == null;
             if (multiplayerEnterGame != null) multiplayerEnterGame.interactable = ActiveSession != null;
         }
     }
@@ -641,6 +697,7 @@ public class TestRelay : MonoBehaviour
         ActiveSession = null;
         if (multiplayerEnterGame != null) multiplayerEnterGame.interactable = false;
         if (multiplayerFindLobby != null) multiplayerFindLobby.interactable = true;
+        if (multiplayerHostLobby != null) multiplayerHostLobby.interactable = true;
         RefreshLobbyRows();
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
         {

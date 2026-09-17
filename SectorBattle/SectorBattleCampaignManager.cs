@@ -20,7 +20,8 @@ namespace ProjectX.SectorBattle
         public bool DebugScenario;
         public bool NonCampaignBattle;
         public bool ResultsApplied;
-        public int StartDelaySectorTicksRemaining = 2;
+        // Non-campaign battles begin immediately. Campaign-map encounters opt into deployment delay.
+        public int StartDelaySectorTicksRemaining;
         public readonly HashSet<int> HumanPlayerSides = new HashSet<int>();
         public readonly List<SectorReplayFrame> Replay = new List<SectorReplayFrame>();
         public readonly List<FieldArmyHolder> SideA = new List<FieldArmyHolder>();
@@ -221,7 +222,7 @@ namespace ProjectX.SectorBattle
             SectorCampaignBattle battle = new SectorCampaignBattle { BattleId = id, ArmyA = a, ArmyB = b,
                 Garrison = province != null ? province.garrison : null, DefendedProvince = province,
                 MapPosition = b != null ? (a.transform.position + b.transform.position) * .5f : a.transform.position,
-                Simulation = simulation };
+                Simulation = simulation, StartDelaySectorTicksRemaining = 2 };
             battle.SideA.Add(a); if (b != null) battle.SideB.Add(b);
             AddArmyInputs(request, battle, a.fieldArmy, a, 0, false);
             AddArmyInputs(request, battle, right, b, 1, false);

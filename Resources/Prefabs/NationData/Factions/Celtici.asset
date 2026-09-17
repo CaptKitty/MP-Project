@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: feeb2f63c62761344bf2889db73c56d4, type: 3}
   m_Name: Celtici
   m_EditorClassIdentifier: 
-  color: {r: 0.77254903, g: 0.6156863, b: 0.7234392, a: 0}
+  color: {r: 0.19607843, g: 0.6117647, b: 0.16078432, a: 0}
   color2: {r: 0.34117648, g: 0.38623816, b: 0.4509804, a: 0}
   color3: {r: 0.8679245, g: 0.70059705, b: 0.64275545, a: 0}
   UnitList: []

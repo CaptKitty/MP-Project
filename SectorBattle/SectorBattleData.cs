@@ -57,6 +57,14 @@ namespace ProjectX.SectorBattle
         public SectorCoord MovementTarget;
         public int MovementTicksRemaining;
         public int MovementTicksTotal;
+        // Despite the legacy field names above, sector movement is measured in points.
+        // Surplus points persist between adjacent moves so Actions 2/3/4 retain a true 2:3:4 ratio.
+        public int MovementPointCarry;
+        public int MovementPointsPerTick;
+        public bool HasMovementCarryDirection;
+        public int MovementCarryLaneDelta;
+        public int MovementCarryDepthDelta;
+        public bool ResetMovementCarryOnTick;
         public int ArrivalTick = -1;
         public int WarcryTicks;
         public int MeleeDamageRemainderMilli;

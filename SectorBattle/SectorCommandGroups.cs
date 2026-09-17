@@ -27,6 +27,7 @@ namespace ProjectX.SectorBattle
         public SectorCoord DestinationSector;
         public SectorGroupOrder CurrentOrder = SectorGroupOrder.Hold;
         public bool Moving;
+        public bool CancelMovementOnTick;
         public bool PlayerControlled;
         public bool MembershipLocked;
         public string DisplayName;
@@ -119,17 +120,45 @@ namespace ProjectX.SectorBattle
         public bool IssueMove(int groupId, SectorCoord destination)
         {
             SectorCommandGroup group = groups.Find(item => item.GroupId == groupId);
-            if (group == null || group.MemberFormationIds.Count == 0 || !Adjacent(group.CurrentSector, destination)) return false;
+            if (group == null || group.MemberFormationIds.Count == 0) return false;
+            if (destination.Equals(group.CurrentSector))
+            {
+                if (!group.Moving) return false;
+                group.CancelMovementOnTick = true;
+                group.CurrentOrder = SectorGroupOrder.Hold;
+                group.DestinationSector = group.CurrentSector;
+                return true;
+            }
+            if (!Adjacent(group.CurrentSector, destination)) return false;
+            group.CancelMovementOnTick = false;
             if (group.Moving) CancelMovement(group);
-            int longest = 1; bool any = false;
+            bool any = false;
+            List<SectorFormation> movers = new List<SectorFormation>();
             for (int i = 0; i < group.MemberFormationIds.Count; i++)
             {
                 SectorFormation formation = Find(group.MemberFormationIds[i]);
                 if (formation == null || !formation.Active || formation.Moving || !formation.Sector.Equals(group.CurrentSector)) continue;
-                if (simulation.IssueMove(formation.Id, destination)) { longest = Math.Max(longest, formation.MovementTicksRemaining); any = true; }
+                if (simulation.IssueMove(formation.Id, destination)) { movers.Add(formation); any = true; }
             }
             if (!any) return false;
-            for (int i = 0; i < group.MemberFormationIds.Count; i++) { SectorFormation f = Find(group.MemberFormationIds[i]); if (f != null && f.Moving) { f.MovementTicksRemaining = longest; f.MovementTicksTotal = longest; } }
+            // A command group is an atomic manoeuvre body: use its slowest member and the
+            // most expensive destination cost, while retaining only progress shared by all.
+            int groupSpeed = int.MaxValue, groupCost = 1, sharedCarry = int.MaxValue;
+            for (int i = 0; i < movers.Count; i++)
+            {
+                groupSpeed = Math.Min(groupSpeed, Math.Max(1, movers[i].MovementPointsPerTick));
+                groupCost = Math.Max(groupCost, movers[i].MovementTicksTotal);
+                sharedCarry = Math.Min(sharedCarry, Math.Max(0, movers[i].MovementPointCarry));
+            }
+            if (sharedCarry == int.MaxValue) sharedCarry = 0;
+            for (int i = 0; i < movers.Count; i++)
+            {
+                SectorFormation f = movers[i];
+                f.MovementPointsPerTick = groupSpeed;
+                f.MovementTicksTotal = groupCost;
+                f.MovementPointCarry = Math.Min(sharedCarry, groupCost - 1);
+                f.MovementTicksRemaining = groupCost - f.MovementPointCarry;
+            }
             group.CurrentOrder = SectorGroupOrder.Move; group.DestinationSector = destination; group.Moving = true; return true;
         }
 
@@ -150,7 +179,7 @@ namespace ProjectX.SectorBattle
             return issued;
         }
 
-        private void CancelMovement(SectorCommandGroup group)
+        private void CancelMovement(SectorCommandGroup group, bool clearProgress = false)
         {
             if (group == null) return;
             for (int i = 0; i < group.MemberFormationIds.Count; i++)
@@ -160,8 +189,15 @@ namespace ProjectX.SectorBattle
                 formation.Moving = false; formation.State = SectorFormationState.Ready;
                 formation.MovementTarget = formation.Sector;
                 formation.MovementTicksRemaining = formation.MovementTicksTotal = 0;
+                if (clearProgress)
+                {
+                    formation.MovementPointCarry = 0;
+                    formation.HasMovementCarryDirection = false;
+                    formation.MovementCarryLaneDelta = formation.MovementCarryDepthDelta = 0;
+                    formation.ResetMovementCarryOnTick = false;
+                }
             }
-            group.Moving = false; group.DestinationSector = group.CurrentSector;
+            group.Moving = false; group.CancelMovementOnTick = false; group.DestinationSector = group.CurrentSector;
         }
 
         public void Tick()
@@ -170,6 +206,12 @@ namespace ProjectX.SectorBattle
             for (int i = 0; i < groups.Count; i++)
             {
                 SectorCommandGroup group = groups[i];
+                if (group.CancelMovementOnTick)
+                {
+                    CancelMovement(group, true);
+                    group.CurrentOrder = SectorGroupOrder.Hold;
+                    continue;
+                }
                 if (group.Moving) continue;
                 if (simulation.IsSectorContested(group.CurrentSector))
                 {
@@ -675,6 +717,16 @@ namespace ProjectX.SectorBattle
                     if (!moving && group.CurrentOrder == SectorGroupOrder.Hold) group.DestinationSector = group.CurrentSector;
                 }
             }
+        }
+
+        /// <summary>
+        /// Refreshes the command-level location after formation movement and state resolution.
+        /// Formations own the authoritative sector; command groups only cache a representative
+        /// sector for orders and UI.
+        /// </summary>
+        internal void SynchronizeLocations()
+        {
+            RefreshLocations();
         }
 
         private void AutoCreate(int side)

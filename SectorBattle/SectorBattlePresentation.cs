@@ -181,10 +181,12 @@ namespace ProjectX.SectorBattle
         {
             Instance = this;
             manager = owner; baseUnitMaterial = FindUnitMaterial();
-            canvas = CreateCanvas(); CreateAccessButton();
+            canvas = CreateCanvas();
+            if (IsCampaignMapScene()) CreateAccessButton();
             if (!SceneManager.GetActiveScene().name.StartsWith("MapScene", StringComparison.OrdinalIgnoreCase) &&
                 SceneManager.GetActiveScene().name != "SampleScene" &&
-                SceneManager.GetActiveScene().name != "ScenarioScene")
+                SceneManager.GetActiveScene().name != "ScenarioScene" &&
+                SceneManager.GetActiveScene().name != "SinglePlayerScene")
                 CreateDemoButton();
             CreateBattlePopup(); CreateViewer();
         }
@@ -199,7 +201,11 @@ namespace ProjectX.SectorBattle
             { nextAutoTurn = Time.unscaledTime + 1f; EndTurn(); }
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .08f; RefreshAccess();
-            SynchronizeMarkers(); DetectMarkerClick();
+            if (IsCampaignMapScene())
+            {
+                SynchronizeMarkers();
+                DetectMarkerClick();
+            }
             if (selected != null && battlePopupRoot != null && battlePopupRoot.activeSelf) RefreshBattlePopup();
             if (selected != null && viewerRoot.activeSelf)
             {
@@ -250,9 +256,16 @@ namespace ProjectX.SectorBattle
         private void RefreshAccess()
         {
             int count = manager != null ? manager.ActiveBattles.Count : 0;
-            if (accessRoot != null) accessRoot.SetActive(count > 0);
+            bool mapMode = IsCampaignMapScene();
+            if (accessRoot != null) accessRoot.SetActive(mapMode && count > 0);
+            if (!mapMode && battlePopupRoot != null) battlePopupRoot.SetActive(false);
             if (count > 0 && accessText != null) accessText.text = "BATTLES: " + count + "\nClick to watch";
             if (selected != null && manager != null && !manager.ActiveBattles.Contains(selected)) CloseViewer();
+        }
+
+        private static bool IsCampaignMapScene()
+        {
+            return SceneManager.GetActiveScene().name.StartsWith("MapScene", StringComparison.OrdinalIgnoreCase);
         }
 
         public void OpenRelevantBattle()
@@ -638,8 +651,16 @@ namespace ProjectX.SectorBattle
             if (!show) return;
             Vector2 from = SectorCentre(group.CurrentSector), to = SectorCentre(group.DestinationSector);
             movementText.rectTransform.anchoredPosition = Vector2.Lerp(from, to, .5f);
+            List<SectorFormationPresentationState> movingMembers = simulation.GetPresentationState()
+                .FindAll(item => group.MemberFormationIds.Contains(item.FormationId) && item.State == SectorFormationState.Moving);
+            if (group.CancelMovementOnTick)
+            {
+                movementText.rectTransform.anchoredPosition = from;
+                movementText.text = "STOP QUEUED" + MovementLabel(movingMembers, "  ");
+                return;
+            }
             movementText.text = "- - -  " + DirectionArrow(from, to) + "  " + LaneName(group.DestinationSector.Lane) +
-                " / " + DepthName(group.DestinationSector.Depth);
+                " / " + DepthName(group.DestinationSector.Depth) + MovementLabel(movingMembers, "  ");
         }
 
         private void RefreshCommandCards(SectorBattleSimulation simulation, List<SectorFormationPresentationState> formations)
@@ -671,6 +692,7 @@ namespace ProjectX.SectorBattle
                 card.Status.text = LaneName(group.CurrentSector.Lane) + " / " + DepthName(group.CurrentSector.Depth) + "  •  " +
                     (engaged ? "ENGAGED / " : string.Empty) + group.CurrentOrder.ToString().ToUpperInvariant();
                 card.Summary.text = DominantUnitName(members) + "\nStrength  " + strength + "%\nMorale    " + morale + "%\nExhaust.  " + exhaustion + "%" + (impaired > 0 ? "\n<color=#e8a04b>⚠ " + impaired + " impaired</color>" : string.Empty);
+                card.Summary.text += MovementLabel(members, "\nMove      ");
                 card.Members.text = MemberDots(members.Count);
                 if (members.Count > 0) card.Portrait.Configure(members[0].Unit, GetFactionMaterial(members[0]));
                 card.StrengthBar.fillAmount = strength / 100f; card.MoraleBar.fillAmount = morale / 100f;
@@ -693,8 +715,12 @@ namespace ProjectX.SectorBattle
             Image portraitImage = portrait.GetComponent<Image>(); portraitImage.preserveAspect = true; portraitImage.raycastTarget = false; card.Portrait = portrait.GetComponent<LayeredBattleUnitVisual>();
             card.Summary = CreateText("Group Summary", root.transform, 11, TextAnchor.UpperLeft, Color.white); card.Summary.supportRichText = true; Anchor(card.Summary.rectTransform, new Vector2(.40f, .20f), new Vector2(.96f, .64f));
             card.Members = CreateText("Member Markers", root.transform, 12, TextAnchor.MiddleCenter, new Color(.88f, .74f, .48f)); Anchor(card.Members.rectTransform, new Vector2(.04f, .02f), new Vector2(.96f, .18f));
-            card.StrengthBar = CreateBar("Strength Bar", root.transform, new Vector2(.46f, .49f), new Vector2(.92f, .54f), new Color(.35f, .72f, .40f));
-            card.MoraleBar = CreateBar("Morale Bar", root.transform, new Vector2(.46f, .37f), new Vector2(.92f, .42f), new Color(.88f, .66f, .20f));
+            card.StrengthBar = CreateBar("Strength Bar", root.transform,
+                new Vector2(0.609736741f, 0.537f), new Vector2(0.895000041f, 0.58625555f),
+                new Color(.35f, .72f, .40f));
+            card.MoraleBar = CreateBar("Morale Bar", root.transform,
+                new Vector2(0.609736741f, 0.476372272f), new Vector2(0.895000041f, 0.523138821f),
+                new Color(.88f, .66f, .20f));
             commandCards[groupId] = card; return card;
         }
 
@@ -804,6 +830,12 @@ namespace ProjectX.SectorBattle
             inspectorRoot.SetActive(true); inspectorText.text = state.DisplayName + "\nSector: " + LaneName(state.Sector.Lane) + " / " + DepthName(state.Sector.Depth) +
                 "\nStrength: " + Percent(state.Strength, state.MaximumStrength) + "%\nMorale: " + state.Morale / 10 + "%\nExhaustion: " +
                 state.Exhaustion / 10 + "%\nRole: " + RoleName(state.Role) + (pinnedId == id ? "\n[CLICKED — click again to unpin]" : string.Empty);
+            AppendInspectorMovement(state);
+        }
+
+        private void AppendInspectorMovement(SectorFormationPresentationState state)
+        {
+            inspectorText.text += MovementLabel(new List<SectorFormationPresentationState> { state }, "\nMovement: ");
         }
 
         private void RefreshGroupPanel(SectorBattleSimulation simulation)
@@ -823,9 +855,21 @@ namespace ProjectX.SectorBattle
                 if (unit == null) continue;
                 text.Append("- ").Append(unit.DisplayName).Append("  ")
                     .Append(Percent(unit.Strength, unit.MaximumStrength)).Append("% / M ")
-                    .Append(unit.Morale / 10).Append("% / E ").Append(unit.Exhaustion / 10).AppendLine("%");
+                    .Append(unit.Morale / 10).Append("% / E ").Append(unit.Exhaustion / 10).Append("%")
+                    .Append(MovementLabel(new List<SectorFormationPresentationState> { unit }, " / Move ")).AppendLine();
             }
             groupText.text = text.ToString();
+        }
+
+        private static string MovementLabel(List<SectorFormationPresentationState> states, string prefix)
+        {
+            SectorFormationPresentationState moving = states != null
+                ? states.Find(item => item != null && item.State == SectorFormationState.Moving && item.MovementTicksTotal > 0)
+                : null;
+            if (moving == null) return string.Empty;
+            int travelled = Mathf.Clamp(moving.MovementTicksTotal - moving.MovementTicksRemaining, 0, moving.MovementTicksTotal);
+            int percent = Mathf.RoundToInt(100f * travelled / Mathf.Max(1, moving.MovementTicksTotal));
+            return prefix + travelled + "/" + moving.MovementTicksTotal + " (" + percent + "%)";
         }
 
         private void IssueSelectedOrder(SectorGroupOrder order)

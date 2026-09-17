@@ -127,12 +127,27 @@ namespace ProjectX.SectorBattle
                     enemy.MovementTarget.Equals(formation.Sector)) return false;
             SectorTerrainRule terrain = rules.Terrain(sectors[destination].Terrain);
             if (sectors[destination].Terrain == SectorTerrain.Mountain && !HasTag(formation, "Mountaineer")) return false;
-            int speed = formation.Combat != null && formation.Combat.Cavalry ? 2 : formation.Source != null ? Math.Max(1, formation.Source.actions) : 1;
-            int cost = terrain != null ? Math.Max(1, terrain.movementCost) : 1;
-            if (sectors[destination].Terrain == SectorTerrain.Forest && TerrainSpecialist(formation, SectorTerrain.Forest)) cost = 1;
+            int speed = formation.Source != null ? Math.Max(1, formation.Source.actions) :
+                formation.Combat != null ? Math.Max(1, formation.Combat.Actions) : 1;
+            int terrainCost = terrain != null ? Math.Max(1, terrain.movementCost) : 1;
+            if (sectors[destination].Terrain == SectorTerrain.Forest && TerrainSpecialist(formation, SectorTerrain.Forest)) terrainCost = 1;
+            int cost = terrainCost * 4;
+            int laneDelta = Math.Sign((int)destination.Lane - (int)formation.Sector.Lane);
+            int movementDepthDelta = Math.Sign((int)destination.Depth - (int)formation.Sector.Depth);
+            int directionDot = formation.MovementCarryLaneDelta * laneDelta +
+                formation.MovementCarryDepthDelta * movementDepthDelta;
+            formation.ResetMovementCarryOnTick = formation.MovementPointCarry > 0 &&
+                formation.HasMovementCarryDirection && directionDot < 0;
+            if (formation.MovementPointCarry <= 0 || !formation.HasMovementCarryDirection)
+            {
+                formation.HasMovementCarryDirection = true;
+                formation.MovementCarryLaneDelta = laneDelta;
+                formation.MovementCarryDepthDelta = movementDepthDelta;
+            }
             formation.Moving = true; formation.State = SectorFormationState.Moving; formation.MovementTarget = destination;
-            formation.MovementTicksRemaining = Math.Max(1, (cost * 2 + speed - 1) / speed);
-            formation.MovementTicksTotal = formation.MovementTicksRemaining;
+            formation.MovementPointsPerTick = speed;
+            formation.MovementTicksTotal = cost;
+            formation.MovementTicksRemaining = Math.Max(0, cost - formation.MovementPointCarry);
             Emit(SectorPresentationEventType.MovementStarted, formation, null, destination,
                 Name(formation) + " began moving from " + formation.Sector + " to " + destination);
             return true;
@@ -212,6 +227,10 @@ namespace ProjectX.SectorBattle
             ResolveStates();
             ResolveBacklineCollapse();
             ResolveEnemyReserveOccupation();
+            // Commands.Tick() runs before movement so it can issue this tick's orders. Movement
+            // may subsequently change every member's authoritative sector, so update the command
+            // group's cached location before the UI or player can issue the next order.
+            Commands.SynchronizeLocations();
             if (Tick >= Math.Max(1, rules.maximumTicks)) FinishByStrength("Safety tick limit reached");
             else CheckVictory();
         }
@@ -489,7 +508,23 @@ namespace ProjectX.SectorBattle
             {
                 if (!formation.Active) continue;
                 if (formation.WarcryTicks > 0) formation.WarcryTicks--;
-                if (!formation.Moving || --formation.MovementTicksRemaining > 0) continue;
+                if (!formation.Moving) continue;
+                if (formation.ResetMovementCarryOnTick)
+                {
+                    formation.MovementPointCarry = 0;
+                    formation.ResetMovementCarryOnTick = false;
+                }
+                // Once the tick executes, retained progress follows the newly executed heading.
+                // Perpendicular turns retain it; a subsequent reversal is measured against this heading.
+                formation.MovementCarryLaneDelta = Math.Sign((int)formation.MovementTarget.Lane - (int)formation.Sector.Lane);
+                formation.MovementCarryDepthDelta = Math.Sign((int)formation.MovementTarget.Depth - (int)formation.Sector.Depth);
+                formation.HasMovementCarryDirection = true;
+                int speed = Math.Max(1, formation.MovementPointsPerTick);
+                formation.MovementPointCarry += speed;
+                formation.MovementTicksRemaining = Math.Max(0,
+                    formation.MovementTicksTotal - formation.MovementPointCarry);
+                if (formation.MovementPointCarry < formation.MovementTicksTotal) continue;
+                formation.MovementPointCarry -= formation.MovementTicksTotal;
                 sectors[formation.Sector].Formations.Remove(formation);
                 SectorCoord from = formation.Sector; formation.Sector = formation.MovementTarget;
                 formation.Moving = false; formation.State = SectorFormationState.Ready;
@@ -748,7 +783,10 @@ namespace ProjectX.SectorBattle
             foreach (SectorFormation formation in formations)
             { Hash(ref hash, formation.Id); Hash(ref hash, formation.Side); Hash(ref hash, formation.Strength); Hash(ref hash, formation.Morale);
               Hash(ref hash, formation.Exhaustion); Hash(ref hash, (int)formation.Sector.Lane); Hash(ref hash, (int)formation.Sector.Depth);
-              Hash(ref hash, (int)formation.State); Hash(ref hash, formation.ArrivalTick); Hash(ref hash, formation.MovementTicksRemaining); }
+              Hash(ref hash, (int)formation.State); Hash(ref hash, formation.ArrivalTick); Hash(ref hash, formation.MovementTicksRemaining);
+              Hash(ref hash, formation.MovementPointCarry); Hash(ref hash, formation.MovementPointsPerTick);
+              Hash(ref hash, formation.HasMovementCarryDirection ? 1 : 0); Hash(ref hash, formation.MovementCarryLaneDelta);
+              Hash(ref hash, formation.MovementCarryDepthDelta); Hash(ref hash, formation.ResetMovementCarryOnTick ? 1 : 0); }
             return hash;
         }
 

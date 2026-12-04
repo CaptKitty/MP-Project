@@ -10,138 +10,15 @@ using ProjectX.DeterministicBattle;
 
 namespace ProjectX.SectorBattle
 {
-    public sealed class SectorCampaignBattleMarker : MonoBehaviour
-    {
-        public SectorCampaignBattle Battle;
-        public SectorBattlePresentation Presentation;
-        private void OnMouseDown()
-        {
-            if (Mapshower.Instance != null) Mapshower.Instance.ConsumeCurrentMapClick();
-            if (Presentation != null && Battle != null) Presentation.SelectBattlePopup(Battle);
-        }
-    }
-
-    public sealed class SectorView : MonoBehaviour, IPointerClickHandler
-    {
-        public SectorCoord Coordinate;
-        public Text DebugLabel;
-        public SectorBattlePresentation Owner;
-        public void Bind(SectorDebugState state, bool showDebug)
-        {
-            Coordinate = state.Coordinate;
-            if (DebugLabel != null) DebugLabel.gameObject.SetActive(true);
-        }
-        public void OnPointerClick(PointerEventData eventData) { if (Owner != null) Owner.OnSectorClicked(Coordinate); }
-    }
-
-    public sealed class SectorBattleCameraController : MonoBehaviour
-    {
-        public RectTransform Battlefield;
-        public float MinimumZoom = .72f, MaximumZoom = 1.55f;
-        private Vector2 previousMouse;
-        private void Update()
-        {
-            if (Battlefield == null) return;
-            float wheel = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(wheel) > .01f)
-            {
-                float scale = Mathf.Clamp(Battlefield.localScale.x * (1f + wheel * .08f), MinimumZoom, MaximumZoom);
-                Battlefield.localScale = Vector3.one * scale;
-            }
-            Vector2 mouse = Input.mousePosition;
-            if (Input.GetMouseButton(2)) Battlefield.anchoredPosition += mouse - previousMouse;
-            previousMouse = mouse;
-        }
-    }
-
-    public sealed class SectorFormationView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
-    {
-        public int FormationId = -1;
-        public Vector2 Target;
-        public SectorBattlePresentation Owner;
-        private Vector2 velocity;
-        private bool initialized;
-
-        public void Bind(int id, SectorBattlePresentation owner)
-        { if (FormationId != id) { FormationId = id; initialized = false; velocity = Vector2.zero; } Owner = owner; }
-
-        public void TriggerAttack(bool faceLeft, Weapon weapon)
-        {
-            LayeredBattleUnitVisual art = GetComponent<LayeredBattleUnitVisual>();
-            if (art == null) return;
-            art.SetHorizontalFacing(faceLeft); art.SetPresentedWeapon(weapon);
-            art.Attacking = true; art.TriggerLegacyAttack();
-        }
-
-        private void Update()
-        {
-            RectTransform rect = (RectTransform)transform;
-            if (!initialized) { rect.anchoredPosition = Target; initialized = true; }
-            else rect.anchoredPosition = Vector2.SmoothDamp(rect.anchoredPosition, Target, ref velocity,
-                .25f, Mathf.Infinity, Time.unscaledDeltaTime);
-        }
-        public void OnPointerEnter(PointerEventData eventData) { if (Owner != null) Owner.Inspect(FormationId, false); }
-        public void OnPointerExit(PointerEventData eventData) { if (Owner != null) Owner.ClearHover(FormationId); }
-        public void OnPointerClick(PointerEventData eventData) { if (Owner != null) { Owner.SelectGroupForFormation(FormationId); Owner.Inspect(FormationId, true); } }
-        private void OnDisable() { initialized = false; velocity = Vector2.zero; }
-    }
-
-    public sealed class SectorProjectileVisual : MonoBehaviour
-    {
-        public bool IsEmbedded { get; private set; }
-        public float LaunchedAt { get; private set; }
-        private RectTransform rect;
-        private Vector2 start, end;
-        private float startedAt, duration, arcHeight, angleOffset;
-
-        public void Launch(Vector2 from, Vector2 to, float travelSeconds, float height, float spriteAngleOffset)
-        {
-            if (rect == null) rect = (RectTransform)transform;
-            start = from; end = to; duration = Mathf.Max(.08f, travelSeconds);
-            arcHeight = height; angleOffset = spriteAngleOffset; startedAt = Time.unscaledTime;
-            LaunchedAt = startedAt; IsEmbedded = false;
-            rect.anchoredPosition = start; gameObject.SetActive(true);
-            UpdateVisual(0f);
-        }
-
-        private void Update()
-        {
-            if (IsEmbedded) return;
-            float progress = Mathf.Clamp01((Time.unscaledTime - startedAt) / duration);
-            UpdateVisual(progress);
-            if (progress >= 1f) IsEmbedded = true;
-        }
-
-        private void UpdateVisual(float progress)
-        {
-            Vector2 travel = end - start;
-            Vector2 position = Vector2.Lerp(start, end, progress);
-            position.y += 4f * arcHeight * progress * (1f - progress);
-            rect.anchoredPosition = position;
-            Vector2 tangent = travel + Vector2.up * (4f * arcHeight * (1f - 2f * progress));
-            if (tangent.sqrMagnitude > .001f)
-                rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(tangent.y, tangent.x) * Mathf.Rad2Deg + angleOffset);
-        }
-    }
-
-    public sealed class SectorCommandCardView : MonoBehaviour, IPointerClickHandler
-    {
-        public int GroupId;
-        public SectorBattlePresentation Owner;
-        public Text Header, Status, Summary, Members;
-        public Image StrengthBar, MoraleBar;
-        public LayeredBattleUnitVisual Portrait;
-        public Outline Selection;
-        public void OnPointerClick(PointerEventData eventData) { Owner?.SelectGroupFromCard(GroupId); }
-    }
-
     /// <summary>Tactical UI for SectorBattleSimulation. Commands and explicit manual ticks use simulation APIs.</summary>
     public sealed class SectorBattlePresentation : MonoBehaviour
     {
         public static SectorBattlePresentation Instance { get; private set; }
         public static bool BlocksWorldInput => Instance != null && Instance.viewerRoot != null && Instance.viewerRoot.activeInHierarchy;
         private const float FieldWidth = 1250f, FieldHeight = 500f, CellWidth = 246f, CellHeight = 96f;
+        private const float FormationVisualScale = 2f;
         private SectorBattleCampaignManager manager;
+        private SectorBattlePresentationAsset presentationAsset;
         private SectorCampaignBattle selected;
         private Canvas canvas;
         private GameObject accessRoot, viewerRoot, overlayRoot, inspectorRoot, battlePopupRoot, groupRoot;
@@ -161,6 +38,8 @@ namespace ProjectX.SectorBattle
         private readonly Dictionary<int, Text> groupBanners = new Dictionary<int, Text>();
         private readonly Dictionary<SectorCampaignBattle, GameObject> markers = new Dictionary<SectorCampaignBattle, GameObject>();
         private readonly List<Text> arrows = new List<Text>();
+        private readonly List<Image> flankImages = new List<Image>();
+        private Image moverImage;
         private readonly Dictionary<string, Material> materialCache = new Dictionary<string, Material>();
         private Material baseUnitMaterial;
         private float nextRefresh;
@@ -174,6 +53,7 @@ namespace ProjectX.SectorBattle
         private float nextAutoTurn;
         private bool showDebug;
         private bool ownsCampaignPause;
+        private readonly bool inspectorsEnabled = false;
         private float campaignSpeedBeforeBattle = .25f;
         private static Sprite markerSprite;
 
@@ -181,14 +61,122 @@ namespace ProjectX.SectorBattle
         {
             Instance = this;
             manager = owner; baseUnitMaterial = FindUnitMaterial();
-            canvas = CreateCanvas();
-            if (IsCampaignMapScene()) CreateAccessButton();
-            if (!SceneManager.GetActiveScene().name.StartsWith("MapScene", StringComparison.OrdinalIgnoreCase) &&
-                SceneManager.GetActiveScene().name != "SampleScene" &&
-                SceneManager.GetActiveScene().name != "ScenarioScene" &&
-                SceneManager.GetActiveScene().name != "SinglePlayerScene")
-                CreateDemoButton();
-            CreateBattlePopup(); CreateViewer();
+            presentationAsset = Resources.Load<SectorBattlePresentationAsset>("SectorBattlePresentationAsset");
+            GameObject presentationPrefab = presentationAsset != null ? presentationAsset.Prefab : null;
+            if (presentationPrefab != null)
+            {
+                canvas = Instantiate(presentationPrefab).GetComponent<Canvas>();
+                BindPresentationPrefab();
+            }
+            else
+            {
+                // Migration/development fallback: the editor generator uses this once to create
+                // the prefab, and builds remain functional if the asset is ever removed.
+                canvas = CreateCanvas();
+                if (IsCampaignMapScene()) CreateAccessButton();
+                if (ShouldShowDemoButton()) CreateDemoButton();
+                CreateBattlePopup(); CreateViewer();
+            }
+        }
+
+        private static bool ShouldShowDemoButton()
+        {
+            string scene = SceneManager.GetActiveScene().name;
+            return !scene.StartsWith("MapScene", StringComparison.OrdinalIgnoreCase) &&
+                scene != "SampleScene" && scene != "ScenarioScene" && scene != "SinglePlayerScene";
+        }
+
+        private void BindPresentationPrefab()
+        {
+            Transform root = canvas.transform;
+            accessRoot = FindChild(root, "Sector Battles")?.gameObject;
+            viewerRoot = FindChild(root, "Sector Battle Viewer")?.gameObject;
+            battlePopupRoot = FindChild(root, "Engaged Armies")?.gameObject;
+            demoRoot = FindChild(root, "Custom Sector Battle")?.gameObject;
+            if (viewerRoot == null || battlePopupRoot == null)
+                throw new InvalidOperationException("SectorBattlePresentation prefab is missing its viewer or battle popup root.");
+
+            topHeaderRoot = RequiredChild(viewerRoot.transform, "Top Battle Header").gameObject;
+            commandDockRoot = RequiredChild(viewerRoot.transform, "Command Dock").gameObject;
+            footerRoot = RequiredChild(viewerRoot.transform, "Footer Status").gameObject;
+            field = RequiredChild(viewerRoot.transform, "Sector Overlay").GetComponent<RectTransform>();
+            arrowRoot = RequiredChild(field, "Flank Indicators").GetComponent<RectTransform>();
+            overlayRoot = RequiredChild(field, "Sector Debug Overlay").gameObject;
+            inspectorRoot = RequiredChild(viewerRoot.transform, "Formation Inspector").gameObject;
+            cardContainer = RequiredChild(commandDockRoot.transform, "Command Group Card Container").gameObject;
+            groupRoot = RequiredChild(commandDockRoot.transform, "Selected Group Inspector").gameObject;
+
+            leftFactionText = RequiredText(topHeaderRoot.transform, "Player Faction Header");
+            rightFactionText = RequiredText(topHeaderRoot.transform, "Enemy Faction Header");
+            battleTitleText = RequiredText(topHeaderRoot.transform, "Battle Title");
+            tickTimerText = RequiredText(viewerRoot.transform, "Tick Cooldown");
+            inspectorText = RequiredText(inspectorRoot.transform, "Inspection");
+            dockTitleText = RequiredText(commandDockRoot.transform, "Command Dock Header");
+            groupText = RequiredText(groupRoot.transform, "Selected Group Data");
+            footerText = RequiredText(footerRoot.transform, "Footer Text");
+            movementText = RequiredText(field, "Selected Movement Path");
+            battlePopupText = RequiredText(battlePopupRoot.transform, "Engaged Armies Text");
+            if (accessRoot != null) accessText = accessRoot.GetComponentInChildren<Text>(true);
+
+            BindButton(viewerRoot.transform, "Close", CloseViewer);
+            BindButton(viewerRoot.transform, "Debug", ToggleDebug);
+            BindButton(viewerRoot.transform, "Replay", ToggleReplay);
+            BindButton(viewerRoot.transform, "Replay Previous", () => StepReplay(-1));
+            BindButton(viewerRoot.transform, "Replay Next", () => StepReplay(1));
+            BindButton(groupRoot.transform, "Hold", () => IssueSelectedOrder(SectorGroupOrder.Hold));
+            BindButton(groupRoot.transform, "Advance", () => IssueSelectedOrder(SectorGroupOrder.Advance));
+            BindButton(groupRoot.transform, "Withdraw", () => IssueSelectedOrder(SectorGroupOrder.Withdraw));
+            autoTurnButton = BindButton(commandDockRoot.transform, "Auto Turn", ToggleAutoAdvance);
+            autoTurnButtonText = autoTurnButton.GetComponentInChildren<Text>(true);
+            endTurnButton = BindButton(commandDockRoot.transform, "End Turn", EndTurn);
+            BindButton(battlePopupRoot.transform, "View Battlefield", () => OpenViewer(selected));
+            BindButton(battlePopupRoot.transform, "Close", () => { battlePopupRoot.SetActive(false); selected = null; });
+            if (accessRoot != null) BindButton(accessRoot.transform, "Sector Battles", OpenRelevantBattle, true);
+            if (demoRoot != null) BindButton(demoRoot.transform, "Custom Sector Battle", () => manager?.CustomBattleLauncher?.Show(), true);
+
+            SectorBattleCameraController cameraController = viewerRoot.GetComponent<SectorBattleCameraController>();
+            if (cameraController != null)
+            {
+                cameraController.Battlefield = field;
+                cameraController.NavigationEnabled = false;
+            }
+            SectorView[] sectors = field.GetComponentsInChildren<SectorView>(true);
+            for (int i = 0; i < sectors.Length; i++)
+            {
+                SectorView sector = sectors[i]; sector.Owner = this;
+                sector.DebugLabel = sector.GetComponentInChildren<Text>(true);
+                if (sector.DebugLabel != null) sector.DebugLabel.gameObject.SetActive(false);
+                sectorRects[sector.Coordinate] = sector.GetComponent<RectTransform>();
+                sectorLabels[sector.Coordinate] = sector.DebugLabel;
+            }
+
+            if (accessRoot != null) accessRoot.SetActive(IsCampaignMapScene() && accessRoot.activeSelf);
+            if (demoRoot != null) demoRoot.SetActive(ShouldShowDemoButton() && (Debug.isDebugBuild || Application.isEditor));
+            viewerRoot.SetActive(false); battlePopupRoot.SetActive(false); inspectorRoot.SetActive(false); groupRoot.SetActive(false);
+        }
+
+        private static Transform FindChild(Transform root, string objectName)
+        {
+            Transform[] children = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < children.Length; i++) if (children[i].name == objectName) return children[i];
+            return null;
+        }
+
+        private static Transform RequiredChild(Transform root, string objectName)
+        {
+            Transform result = FindChild(root, objectName);
+            if (result == null) throw new InvalidOperationException("SectorBattlePresentation prefab is missing '" + objectName + "'.");
+            return result;
+        }
+
+        private static Text RequiredText(Transform root, string objectName) => RequiredChild(root, objectName).GetComponent<Text>();
+
+        private static Button BindButton(Transform root, string objectName, UnityEngine.Events.UnityAction action, bool rootIsButton = false)
+        {
+            Transform target = rootIsButton && root.name == objectName ? root : RequiredChild(root, objectName);
+            Button button = target.GetComponent<Button>();
+            if (button == null) throw new InvalidOperationException("SectorBattlePresentation prefab object '" + objectName + "' needs a Button component.");
+            button.onClick.RemoveAllListeners(); button.onClick.AddListener(action); return button;
         }
 
         private void OnDestroy() { if (Instance == this) Instance = null; }
@@ -251,6 +239,12 @@ namespace ProjectX.SectorBattle
         {
             if (selectedGroupId < 0 || selected?.Simulation is not SectorBattleSimulation simulation) return;
             simulation.IssueGroupMove(selectedGroupId, coordinate); RefreshViewer();
+        }
+        public void MoveSelectedGroupToFormation(int formationId)
+        {
+            if (selectedGroupId < 0 || selected?.Simulation is not SectorBattleSimulation simulation) return;
+            foreach (SectorFormation formation in simulation.Formations)
+                if (formation.Id == formationId) { OnSectorClicked(formation.Sector); return; }
         }
 
         private void RefreshAccess()
@@ -442,7 +436,7 @@ namespace ProjectX.SectorBattle
             }
             foreach (KeyValuePair<int, Image> pair in formationViews) pair.Value.gameObject.SetActive(visible.Contains(pair.Key));
             ApplyFormationDrawOrder();
-            RefreshArrows(formations); RefreshGroupBanners(simulation, formations); RefreshCommandCards(simulation, formations);
+            RefreshArrows(formations); DisableGroupBanners(); RefreshSelectedMovement(simulation); RefreshCommandCards(simulation, formations);
             if (!replayMode) ConsumeEvents(simulation); RefreshInspector();
             if (!replayMode) { RefreshGroupPanel(simulation); RefreshSectorHighlights(simulation); }
             else { groupRoot.SetActive(false); ClearSectorHighlights(); }
@@ -487,8 +481,8 @@ namespace ProjectX.SectorBattle
             float visualSize = FormationVisualSize(state, all);
             float unitScale = state.Unit != null && state.Unit.Huge ? 2f :
                 state.Unit != null && state.Unit.Big ? 1.2f : 1f;
-            image.rectTransform.sizeDelta = Vector2.one * visualSize * unitScale;
-            image.color = state.Role == SectorFormationRole.Supporting ? new Color(1f, 1f, 1f, .72f) : Color.white;
+            image.rectTransform.sizeDelta = Vector2.one * visualSize * unitScale * FormationVisualScale;
+            image.color = Color.white;
             Outline marker = image.GetComponent<Outline>();
             if (marker != null) marker.enabled = false;
         }
@@ -503,10 +497,13 @@ namespace ProjectX.SectorBattle
             art.SetContinuousCheer(false); art.DropEquipment(state.FormationId % 2 == 0 ? 1f : -1f);
             SectorFormationView view = image.GetComponent<SectorFormationView>(); view.Bind(state.FormationId, this);
             int seed = Math.Abs(state.FormationId * 37 + 17);
-            view.Target = SectorCentre(state.Sector) + new Vector2(seed % 141 - 70f, (seed / 11) % 65 - 42f);
+            Vector2 sectorSize = SectorSize(state.Sector);
+            view.Target = SectorCentre(state.Sector) + new Vector2(
+                Mathf.Lerp(-sectorSize.x * .29f, sectorSize.x * .29f, (seed % 101) / 100f),
+                Mathf.Lerp(-sectorSize.y * .35f, sectorSize.y * .18f, ((seed / 11) % 101) / 100f));
             float corpseScale = state.Unit != null && state.Unit.Huge ? 2f :
                 state.Unit != null && state.Unit.Big ? 1.2f : 1f;
-            image.rectTransform.sizeDelta = Vector2.one * 45f * corpseScale;
+            image.rectTransform.sizeDelta = Vector2.one * 45f * corpseScale * FormationVisualScale;
             image.color = new Color(.72f, .72f, .68f, .9f);
             Outline marker = image.GetComponent<Outline>();
             if (marker != null) marker.enabled = false;
@@ -540,12 +537,18 @@ namespace ProjectX.SectorBattle
             });
             int index = Mathf.Max(0, peers.FindIndex(item => item.FormationId == state.FormationId));
             int row = index;
-            float x = targets ? (state.Side == 0 ? -26f : 26f) :
-                visualColumn == 0 ? -82f : visualColumn == 1 ? -27f : visualColumn == 2 ? 27f : 82f;
+            Vector2 sectorSize = SectorSize(coordinate);
+            float outerColumn = sectorSize.x * .342f;
+            float innerColumn = sectorSize.x * .113f;
+            float targetColumn = sectorSize.x * .108f;
+            float x = targets ? (state.Side == 0 ? -targetColumn : targetColumn) :
+                visualColumn == 0 ? -outerColumn : visualColumn == 1 ? -innerColumn :
+                visualColumn == 2 ? innerColumn : outerColumn;
             // Allocate occupation slots from the back/top of the sector downward.
             // This keeps a stable marching order and makes lower figures naturally
             // cover the feet of figures behind them instead of covering their heads.
-            float y = peers.Count <= 1 ? 6f : Mathf.Lerp(26f, -20f, row / (float)(peers.Count - 1));
+            float y = peers.Count <= 1 ? sectorSize.y * .05f :
+                Mathf.Lerp(sectorSize.y * .217f, -sectorSize.y * .167f, row / (float)(peers.Count - 1));
             return new Vector2(x, y);
         }
 
@@ -569,20 +572,31 @@ namespace ProjectX.SectorBattle
 
         private static int VisualColumn(SectorFormationPresentationState state)
         {
-            bool fighting = state.Role == SectorFormationRole.BaseFrontage || state.Role == SectorFormationRole.FlankAttacker ||
-                state.Role == SectorFormationRole.RearFlankAttacker;
+            bool fighting = IsFrontlineRole(state.Role);
             if (state.Side == 0) return fighting ? 1 : 0; // reserve A, frontage A
             return fighting ? 2 : 3;                     // frontage B, reserve B
         }
 
         private static float FormationVisualSize(SectorFormationPresentationState state, List<SectorFormationPresentationState> all)
         {
-            int column = VisualColumn(state);
-            int count = all.FindAll(item => item.Sector.Equals(state.Sector) && VisualColumn(item) == column &&
+            // Initial deployments are Idle in their home reserve and must still start at the
+            // normal 2x presentation size. Compression is reserved for actual overflow support
+            // formations that remain behind the frontage in a crowded home-reserve sector.
+            if (!IsInOwnReserve(state) || state.Role != SectorFormationRole.Supporting) return 44f;
+            int count = all.FindAll(item => item.Side == state.Side && item.Sector.Equals(state.Sector) &&
+                IsInOwnReserve(item) && item.Role == SectorFormationRole.Supporting &&
                 item.State != SectorFormationState.Destroyed && item.State != SectorFormationState.Withdrawn).Count;
             float vertical = count > 1 ? 46f / (count - 1) : 44f;
             return Mathf.Clamp(vertical + 8f, 24f, 44f);
         }
+
+        private static bool IsInOwnReserve(SectorFormationPresentationState state) =>
+            state.Side == 0 ? state.Sector.Depth == BattleDepth.SideAReserve :
+                state.Sector.Depth == BattleDepth.SideBReserve;
+
+        private static bool IsFrontlineRole(SectorFormationRole role) =>
+            role == SectorFormationRole.BaseFrontage || role == SectorFormationRole.FlankAttacker ||
+            role == SectorFormationRole.RearFlankAttacker;
 
         private static float SlotX(int index, int count)
         { count = Mathf.Max(1, count); return (index - (count - 1) * .5f) * Mathf.Min(42f, 164f / count); }
@@ -590,6 +604,7 @@ namespace ProjectX.SectorBattle
         private void RefreshArrows(List<SectorFormationPresentationState> formations)
         {
             for (int i = 0; i < arrows.Count; i++) arrows[i].gameObject.SetActive(false);
+            for (int i = 0; i < flankImages.Count; i++) flankImages[i].gameObject.SetActive(false);
             Dictionary<string, int> grouped = new Dictionary<string, int>();
             for (int i = 0; i < formations.Count; i++) if (formations[i].Role == SectorFormationRole.FlankAttacker ||
                 formations[i].Role == SectorFormationRole.RearFlankAttacker)
@@ -597,18 +612,20 @@ namespace ProjectX.SectorBattle
                 SectorFormationPresentationState f = formations[i]; string key = f.Side + ":" + f.Sector + ":" + f.TargetSector;
                 grouped[key] = grouped.TryGetValue(key, out int count) ? count + 1 : 1;
             }
-            int arrowIndex = 0;
+            int indicatorIndex = 0;
             foreach (KeyValuePair<string, int> pair in grouped)
             {
                 string[] pieces = pair.Key.Split(':'); SectorFormationPresentationState sample = formations.Find(f =>
                     (f.Role == SectorFormationRole.FlankAttacker || f.Role == SectorFormationRole.RearFlankAttacker) &&
                     f.Side.ToString() == pieces[0] && f.Sector.ToString() == pieces[1]);
                 if (sample == null) continue;
-                Text arrow = AcquireArrow(arrowIndex++); Vector2 from = SectorCentre(sample.Sector), to = SectorCentre(sample.TargetSector);
-                arrow.rectTransform.anchoredPosition = Vector2.Lerp(from, to, .5f);
-                arrow.text = DirectionArrow(from, to) + "  FLANK +" + pair.Value;
-                arrow.color = sample.Side == 0 ? new Color(.55f, .78f, 1f) : new Color(1f, .58f, .45f);
-                arrow.gameObject.SetActive(true);
+                Vector2 from = SectorCentre(sample.Sector), to = SectorCentre(sample.TargetSector);
+                Image flankImage = AcquireFlankImage(indicatorIndex++);
+                flankImage.rectTransform.anchoredPosition = Vector2.Lerp(from, to, .5f);
+                flankImage.rectTransform.localRotation = Quaternion.Euler(0f, 0f,
+                    Mathf.Atan2(to.y - from.y, to.x - from.x) * Mathf.Rad2Deg);
+                flankImage.color = Color.white;
+                flankImage.gameObject.SetActive(true);
             }
         }
 
@@ -642,17 +659,33 @@ namespace ProjectX.SectorBattle
             RefreshSelectedMovement(simulation);
         }
 
+        private void DisableGroupBanners()
+        {
+            foreach (KeyValuePair<int, Text> pair in groupBanners)
+                if (pair.Value != null) pair.Value.gameObject.SetActive(false);
+        }
+
         private void RefreshSelectedMovement(SectorBattleSimulation simulation)
         {
             SectorCommandGroup group = null;
             for (int i = 0; i < simulation.CommandGroups.Count; i++) if (simulation.CommandGroups[i].GroupId == selectedGroupId) { group = simulation.CommandGroups[i]; break; }
-            bool show = group != null && (group.Moving || !group.DestinationSector.Equals(group.CurrentSector));
+            bool show = group != null && !group.CancelMovementOnTick &&
+                (group.Moving || !group.DestinationSector.Equals(group.CurrentSector));
             movementText.gameObject.SetActive(show);
+            Image destinationIcon = AcquireMoverImage();
+            destinationIcon.gameObject.SetActive(show);
             if (!show) return;
             Vector2 from = SectorCentre(group.CurrentSector), to = SectorCentre(group.DestinationSector);
             movementText.rectTransform.anchoredPosition = Vector2.Lerp(from, to, .5f);
             List<SectorFormationPresentationState> movingMembers = simulation.GetPresentationState()
                 .FindAll(item => group.MemberFormationIds.Contains(item.FormationId) && item.State == SectorFormationState.Moving);
+            SectorCoord nextSector = movingMembers.Count > 0 ? movingMembers[0].TargetSector :
+                group.MovementRoute.Count > 0 ? group.MovementRoute[0] : group.DestinationSector;
+            Vector2 next = SectorCentre(nextSector);
+            destinationIcon.rectTransform.anchoredPosition = Vector2.Lerp(from, next, .5f);
+            destinationIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f,
+                Mathf.Atan2(next.y - from.y, next.x - from.x) * Mathf.Rad2Deg);
+            destinationIcon.transform.SetAsLastSibling();
             if (group.CancelMovementOnTick)
             {
                 movementText.rectTransform.anchoredPosition = from;
@@ -693,7 +726,9 @@ namespace ProjectX.SectorBattle
                     (engaged ? "ENGAGED / " : string.Empty) + group.CurrentOrder.ToString().ToUpperInvariant();
                 card.Summary.text = DominantUnitName(members) + "\nStrength  " + strength + "%\nMorale    " + morale + "%\nExhaust.  " + exhaustion + "%" + (impaired > 0 ? "\n<color=#e8a04b>⚠ " + impaired + " impaired</color>" : string.Empty);
                 card.Summary.text += MovementLabel(members, "\nMove      ");
-                card.Members.text = MemberDots(members.Count);
+                bool usingUnitBars = card.BindUnitBars(members);
+                card.Members.gameObject.SetActive(!usingUnitBars);
+                if (!usingUnitBars) card.Members.text = MemberDots(members.Count);
                 if (members.Count > 0) card.Portrait.Configure(members[0].Unit, GetFactionMaterial(members[0]));
                 card.StrengthBar.fillAmount = strength / 100f; card.MoraleBar.fillAmount = morale / 100f;
                 bool selectedCard = group.GroupId == selectedGroupId; card.Selection.effectColor = selectedCard ? new Color(1f, .78f, .18f, 1f) : new Color(.42f, .34f, .22f, .65f);
@@ -705,6 +740,33 @@ namespace ProjectX.SectorBattle
         private SectorCommandCardView AcquireCommandCard(int groupId)
         {
             if (commandCards.TryGetValue(groupId, out SectorCommandCardView existing)) return existing;
+            if (presentationAsset != null && presentationAsset.CommandGroupCardPrefab != null)
+            {
+                GameObject instance = Instantiate(presentationAsset.CommandGroupCardPrefab, cardContainer.transform, false);
+                instance.name = "Command Group Card " + groupId;
+                SectorCommandCardView prefabCard = instance.GetComponent<SectorCommandCardView>();
+                if (prefabCard != null && prefabCard.Portrait == null)
+                {
+                    Transform portraitTransform = FindChild(instance.transform, "Representative Unit");
+                    if (portraitTransform != null)
+                        prefabCard.Portrait = portraitTransform.GetComponent<LayeredBattleUnitVisual>() ??
+                            portraitTransform.gameObject.AddComponent<LayeredBattleUnitVisual>();
+                }
+                if (prefabCard == null || prefabCard.Header == null || prefabCard.Status == null ||
+                    prefabCard.Summary == null || prefabCard.Members == null || prefabCard.Portrait == null ||
+                    prefabCard.StrengthBar == null || prefabCard.MoraleBar == null || prefabCard.Selection == null)
+                {
+                    Debug.LogError("CommandGroupCard prefab is missing SectorCommandCardView bindings; using the runtime fallback card.",
+                        presentationAsset.CommandGroupCardPrefab);
+                    Destroy(instance);
+                }
+                else
+                {
+                    prefabCard.GroupId = groupId; prefabCard.Owner = this;
+                    commandCards[groupId] = prefabCard;
+                    return prefabCard;
+                }
+            }
             GameObject root = Panel("Command Group Card " + groupId, cardContainer.transform, Vector2.zero, Vector2.one, new Color(.055f, .065f, .06f, 1f));
             SectorCommandCardView card = root.AddComponent<SectorCommandCardView>(); card.GroupId = groupId; card.Owner = this;
             card.Selection = root.AddComponent<Outline>();
@@ -767,7 +829,7 @@ namespace ProjectX.SectorBattle
             projectile.sprite = ProjectileSprite(weapon);
             projectile.color = Color.white; projectile.material = null;
             projectile.preserveAspect = true; projectile.type = Image.Type.Simple;
-            projectile.rectTransform.sizeDelta = new Vector2(76f, 42f);
+            projectile.rectTransform.sizeDelta = new Vector2(152f, 84f);
             projectile.transform.SetAsLastSibling();
             float distance = Vector2.Distance(source.rectTransform.anchoredPosition, target.rectTransform.anchoredPosition);
             float travelTime = Mathf.Clamp(distance / 620f, .32f, .82f);
@@ -776,7 +838,7 @@ namespace ProjectX.SectorBattle
             Vector2 impact = target.rectTransform.anchoredPosition + new Vector2(
                 Mathf.Abs(scatterSeed % 31) - 15f, Mathf.Abs(scatterSeed / 31 % 17) - 8f);
             projectile.GetComponent<SectorProjectileVisual>().Launch(source.rectTransform.anchoredPosition,
-                impact, travelTime, Mathf.Clamp(distance * .10f, 16f, 55f), weapon.BattleProjectileAngleOffset);
+                impact, travelTime, Mathf.Clamp(distance * .18f, 38f, 80f), weapon.BattleProjectileAngleOffset);
         }
 
         private Image AcquireProjectile()
@@ -822,6 +884,8 @@ namespace ProjectX.SectorBattle
 
         private void RefreshInspector()
         {
+            if (!inspectorsEnabled)
+            { if (inspectorRoot != null) inspectorRoot.SetActive(false); return; }
             int id = pinnedId >= 0 ? pinnedId : hoveredId;
             if (id < 0 || selected == null || selected.Simulation is not SectorBattleSimulation simulation)
             { inspectorRoot.SetActive(false); return; }
@@ -840,6 +904,8 @@ namespace ProjectX.SectorBattle
 
         private void RefreshGroupPanel(SectorBattleSimulation simulation)
         {
+            if (!inspectorsEnabled)
+            { if (groupRoot != null) groupRoot.SetActive(false); return; }
             SectorCommandGroup group = null;
             for (int i = 0; i < simulation.CommandGroups.Count; i++) if (simulation.CommandGroups[i].GroupId == selectedGroupId) { group = simulation.CommandGroups[i]; break; }
             if (group == null) { groupRoot.SetActive(false); return; }
@@ -914,6 +980,35 @@ namespace ProjectX.SectorBattle
             arrows.Add(text); return text;
         }
 
+        private Image AcquireFlankImage(int index)
+        {
+            if (index < flankImages.Count) return flankImages[index];
+            GameObject root = new GameObject("Flanking Indicator", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            root.transform.SetParent(arrowRoot, false);
+            Image image = root.GetComponent<Image>(); image.raycastTarget = false;
+            image.sprite = presentationAsset != null && presentationAsset.FlankerIcon != null
+                ? presentationAsset.FlankerIcon : GetMarkerSprite();
+            image.type = Image.Type.Simple; image.preserveAspect = true;
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            image.rectTransform.sizeDelta = new Vector2(48f, 96f);
+            flankImages.Add(image); return image;
+        }
+
+        private Image AcquireMoverImage()
+        {
+            if (moverImage != null) return moverImage;
+            GameObject root = new GameObject("Command Group Destination", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            root.transform.SetParent(arrowRoot, false);
+            moverImage = root.GetComponent<Image>(); moverImage.raycastTarget = false;
+            moverImage.sprite = presentationAsset != null && presentationAsset.MoverIcon != null
+                ? presentationAsset.MoverIcon : GetMarkerSprite();
+            moverImage.color = Color.white; moverImage.type = Image.Type.Simple; moverImage.preserveAspect = true;
+            moverImage.rectTransform.anchorMin = moverImage.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            moverImage.rectTransform.sizeDelta = new Vector2(96f, 96f);
+            moverImage.gameObject.SetActive(false);
+            return moverImage;
+        }
+
         private void CreateViewer()
         {
             viewerRoot = Panel("Sector Battle Viewer", canvas.transform, Vector2.zero, Vector2.one, new Color(.025f, .035f, .03f, .98f));
@@ -938,6 +1033,7 @@ namespace ProjectX.SectorBattle
             field = new GameObject("Sector Overlay", typeof(RectTransform)).GetComponent<RectTransform>(); field.SetParent(fieldObject.transform, false);
             field.anchorMin = field.anchorMax = new Vector2(.5f, .5f); field.sizeDelta = new Vector2(FieldWidth, FieldHeight);
             SectorBattleCameraController cameraController = viewerRoot.AddComponent<SectorBattleCameraController>(); cameraController.Battlefield = field;
+            cameraController.NavigationEnabled = false;
             CreateSectors();
             CreateBattlefieldOrientationLabels(fieldObject.transform);
             arrowRoot = new GameObject("Flank Indicators", typeof(RectTransform)).GetComponent<RectTransform>(); arrowRoot.SetParent(field, false);
@@ -985,6 +1081,7 @@ namespace ProjectX.SectorBattle
                 Outline outline = root.AddComponent<Outline>(); outline.effectColor = new Color(1f, 1f, 1f, .10f); outline.effectDistance = new Vector2(1f, -1f);
                 Text label = CreateText("Terrain Label", root.transform, 12, TextAnchor.LowerCenter, new Color(1f, 1f, 1f, .82f));
                 Anchor(label.rectTransform, new Vector2(.03f, .02f), new Vector2(.97f, .38f)); label.raycastTarget = false;
+                label.gameObject.SetActive(false);
                 sectorView.DebugLabel = label;
                 sectorRects[coordinate] = rect; sectorLabels[coordinate] = label;
             }
@@ -1043,7 +1140,23 @@ namespace ProjectX.SectorBattle
             { Outline outline = rect.GetComponent<Outline>(); outline.effectColor = new Color(1f, 1f, 1f, showDebug ? .34f : .10f); outline.effectDistance = new Vector2(1f, -1f); }
         }
 
-        private Vector2 SectorCentre(SectorCoord coordinate) => new Vector2(((int)coordinate.Depth - 2) * CellWidth, (2 - (int)coordinate.Lane) * CellHeight);
+        private Vector2 SectorCentre(SectorCoord coordinate)
+        {
+            if (sectorRects.TryGetValue(coordinate, out RectTransform rect) && rect != null)
+                return rect.anchoredPosition;
+            return new Vector2(((int)coordinate.Depth - 2) * CellWidth, (2 - (int)coordinate.Lane) * CellHeight);
+        }
+
+        private Vector2 SectorSize(SectorCoord coordinate)
+        {
+            if (sectorRects.TryGetValue(coordinate, out RectTransform rect) && rect != null)
+            {
+                Vector2 size = rect.rect.size;
+                if (size.x > 0f && size.y > 0f) return size;
+                if (rect.sizeDelta.x > 0f && rect.sizeDelta.y > 0f) return rect.sizeDelta;
+            }
+            return new Vector2(CellWidth - 4f, CellHeight - 4f);
+        }
         private static string LaneName(BattleLane lane) => lane == BattleLane.TopFlank ? "TOP FLANK" :
             lane == BattleLane.UpperWing ? "UPPER WING" : lane == BattleLane.LowerWing ? "LOWER WING" :
             lane == BattleLane.BottomFlank ? "BOTTOM FLANK" : "CENTRE";

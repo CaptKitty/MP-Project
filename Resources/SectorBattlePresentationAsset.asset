@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 811e50492cb427948ad5e15185b18a6f, type: 3}
+  m_Name: SectorBattlePresentationAsset
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectX.SectorBattle.SectorBattlePresentationAsset
+  Prefab: {fileID: 2240276266092582141, guid: 0854ea0609cef2140b212907f686f853, type: 3}
+  CommandGroupCardPrefab: {fileID: 8144084158292818489, guid: 57825984e88ec5947b0a45613dd3a9f6, type: 3}
+  FlankerIcon: {fileID: 3981821977102189672, guid: bad4edb7d99073843814f6b5e95c3106, type: 3}
+  MoverIcon: {fileID: -1984158840361543078, guid: 0fc235e034417f84e874c5ec11ad504f, type: 3}

@@ -73,6 +73,7 @@ namespace ProjectX.SectorBattle
         public bool Active => Strength > 0 && State != SectorFormationState.Destroyed &&
             State != SectorFormationState.Withdrawn && State != SectorFormationState.Routing;
         public bool Ranged => Combat != null && Combat.Ranged;
+        public bool UsingRangedRole => Ranged && Ammunition > 0;
     }
 
     [Serializable]

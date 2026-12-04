@@ -36,6 +36,10 @@ public class TestRelay : MonoBehaviour
     {
         get
         {
+            // Keep the user's latest choice authoritative while the lobby service
+            // is still echoing an older player-property snapshot.
+            if (!string.IsNullOrWhiteSpace(pendingLocalFaction))
+                return pendingLocalFaction;
             if (TryGetLocalLobbyFaction(out string faction))
                 return faction;
             return GetSelectedFactionName();
@@ -71,8 +75,10 @@ public class TestRelay : MonoBehaviour
     private Transform multiplayerLobbyRoot;
     private readonly List<GameObject> multiplayerLobbyRows = new List<GameObject>();
     private string pendingPlayerName;
+    private string pendingLocalFaction;
     private float playerNameSaveAt = -1f;
     private bool savingPlayerProperties;
+    private bool playerPropertiesSaveRequested;
     private bool startCampaignHandlerRegistered;
 
     private async void Start()
@@ -222,6 +228,7 @@ public class TestRelay : MonoBehaviour
             ConfigureTransportForPlatform();
 
             string faction = GetSelectedFactionName();
+            pendingLocalFaction = faction;
             QuickJoinOptions quickJoin = new QuickJoinOptions
             {
                 Timeout = TimeSpan.FromSeconds(3),
@@ -281,10 +288,11 @@ public class TestRelay : MonoBehaviour
             ConfigureTransportForPlatform();
 
             SessionOptions sessionOptions = CreateCampaignSessionOptions();
+            pendingLocalFaction = GetSelectedFactionName();
             sessionOptions.PlayerProperties = new Dictionary<string, PlayerProperty>
             {
                 { PlayerNameProperty, new PlayerProperty(SanitizePlayerName(pendingPlayerName), VisibilityPropertyOptions.Public) },
-                { PlayerFactionProperty, new PlayerProperty(GetSelectedFactionName(), VisibilityPropertyOptions.Public) }
+                { PlayerFactionProperty, new PlayerProperty(pendingLocalFaction, VisibilityPropertyOptions.Public) }
             };
 
             ActiveSession = await MultiplayerService.Instance.CreateSessionAsync(sessionOptions);
@@ -349,18 +357,26 @@ public class TestRelay : MonoBehaviour
 
     private async void SaveLocalPlayerProperties()
     {
+        playerPropertiesSaveRequested = true;
         if (savingPlayerProperties || ActiveSession == null || ActiveSession.CurrentPlayer == null) return;
         savingPlayerProperties = true;
         try
         {
-            ActiveSession.CurrentPlayer.SetProperties(new Dictionary<string, PlayerProperty>
+            while (playerPropertiesSaveRequested && ActiveSession != null && ActiveSession.CurrentPlayer != null)
             {
-                { PlayerNameProperty, new PlayerProperty(SanitizePlayerName(pendingPlayerName), VisibilityPropertyOptions.Public) },
-                { PlayerFactionProperty, new PlayerProperty(GetSelectedFactionName(), VisibilityPropertyOptions.Public) }
-            });
-            await ActiveSession.SaveCurrentPlayerDataAsync();
-            CampaignNetworkPlayer.Local?.RequestLobbyNation(GetSelectedFactionName());
-            RefreshLobbyRows();
+                playerPropertiesSaveRequested = false;
+                string faction = string.IsNullOrWhiteSpace(pendingLocalFaction)
+                    ? GetSelectedFactionName()
+                    : pendingLocalFaction;
+                ActiveSession.CurrentPlayer.SetProperties(new Dictionary<string, PlayerProperty>
+                {
+                    { PlayerNameProperty, new PlayerProperty(SanitizePlayerName(pendingPlayerName), VisibilityPropertyOptions.Public) },
+                    { PlayerFactionProperty, new PlayerProperty(faction, VisibilityPropertyOptions.Public) }
+                });
+                await ActiveSession.SaveCurrentPlayerDataAsync();
+                CampaignNetworkPlayer.Local?.RequestLobbyNation(faction);
+                RefreshLobbyRows();
+            }
         }
         catch (Exception exception)
         {
@@ -379,6 +395,7 @@ public class TestRelay : MonoBehaviour
             .FirstOrDefault(dropdown => dropdown != null && dropdown.gameObject.activeInHierarchy);
         if (selector == null || option < 0 || option >= selector.options.Count) return;
         string factionName = selector.options[option].text;
+        pendingLocalFaction = factionName;
         if (SessionManager.Instance != null) SessionManager.Instance.ChangePlayerFaction(factionName);
         CampaignNetworkPlayer.Local?.RequestLobbyNation(factionName);
         SaveLocalPlayerProperties();
@@ -428,7 +445,9 @@ public class TestRelay : MonoBehaviour
             if (selector != null) selector.gameObject.SetActive(isLocal);
             if (playerFaction != null) playerFaction.gameObject.SetActive(!isLocal);
 
-            string selectedFaction = GetPlayerProperty(player, PlayerFactionProperty, GetSelectedFactionName());
+            string selectedFaction = isLocal && !string.IsNullOrWhiteSpace(pendingLocalFaction)
+                ? pendingLocalFaction
+                : GetPlayerProperty(player, PlayerFactionProperty, GetSelectedFactionName());
             if (isLocal && selector != null)
             {
                 List<string> factionNames = Resources.LoadAll<Faction>("Prefabs/NationData/Factions")

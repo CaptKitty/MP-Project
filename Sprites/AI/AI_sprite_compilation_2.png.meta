@@ -1,0 +1,367 @@
+fileFormatVersion: 2
+guid: fb5e8e62d672fdf4396a68dd57b7f65c
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -961949444936650876
+    second: AI_sprite_compilation_2_0
+  - first:
+      213: 2810186262310075316
+    second: AI_sprite_compilation_2_1
+  - first:
+      213: 7569770315248298173
+    second: AI_sprite_compilation_2_2
+  - first:
+      213: -9169749034854496767
+    second: AI_sprite_compilation_2_3
+  - first:
+      213: 1292609615816246312
+    second: AI_sprite_compilation_2_4
+  - first:
+      213: 7956670858432507836
+    second: AI_sprite_compilation_2_5
+  - first:
+      213: 6565551761435877020
+    second: AI_sprite_compilation_2_6
+  - first:
+      213: -2379014500937598133
+    second: AI_sprite_compilation_2_7
+  - first:
+      213: 8706752509341572125
+    second: AI_sprite_compilation_2_8
+  - first:
+      213: -6195763978715795538
+    second: AI_sprite_compilation_2_9
+  - first:
+      213: -8306330356465970940
+    second: AI_sprite_compilation_2_10
+  - first:
+      213: -3882461581435111086
+    second: AI_sprite_compilation_2_11
+  - first:
+      213: -8856821185189534129
+    second: AI_sprite_compilation_2_12
+  - first:
+      213: -9133614455134369043
+    second: AI_sprite_compilation_2_13
+  - first:
+      213: 8569757301977147536
+    second: AI_sprite_compilation_2_14
+  - first:
+      213: 883810283009507856
+    second: AI_sprite_compilation_2_15
+  - first:
+      213: -4634001603595275457
+    second: AI_sprite_compilation_2_16
+  - first:
+      213: 2417603023349364953
+    second: AI_sprite_compilation_2_17
+  - first:
+      213: -5862388807735385410
+    second: AI_sprite_compilation_2_18
+  - first:
+      213: 6180877272744327826
+    second: AI_sprite_compilation_2_19
+  - first:
+      213: 60642327204889197
+    second: AI_sprite_compilation_2_20
+  - first:
+      213: -224307990164862164
+    second: AI_sprite_compilation_2_21
+  - first:
+      213: -5077825186057179357
+    second: AI_sprite_compilation_2_22
+  - first:
+      213: -3428003085167201492
+    second: AI_sprite_compilation_2_23
+  - first:
+      213: 8314987069194392550
+    second: AI_sprite_compilation_2_24
+  - first:
+      213: -3818625441356960552
+    second: AI_sprite_compilation_2_25
+  - first:
+      213: -2658799410468769848
+    second: AI_sprite_compilation_2_26
+  - first:
+      213: 4627844613759378024
+    second: AI_sprite_compilation_2_27
+  - first:
+      213: -3964121294605343846
+    second: AI_sprite_compilation_2_28
+  - first:
+      213: -1501097508216282359
+    second: AI_sprite_compilation_2_29
+  - first:
+      213: -4884281773132830578
+    second: AI_sprite_compilation_2_30
+  - first:
+      213: -121476221597768822
+    second: AI_sprite_compilation_2_31
+  - first:
+      213: 7097551671348506438
+    second: AI_sprite_compilation_2_32
+  - first:
+      213: 1850848479185052289
+    second: AI_sprite_compilation_2_33
+  - first:
+      213: 3415171322024663520
+    second: AI_sprite_compilation_2_34
+  - first:
+      213: -509609816480418567
+    second: AI_sprite_compilation_2_35
+  - first:
+      213: -6100526586218429525
+    second: AI_sprite_compilation_2_36
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: AI_sprite_compilation_2_26
+      rect:
+        serializedVersion: 2
+        x: 42
+        y: 515
+        width: 829
+        height: 198
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8cfadf9e50c0a1bd0800000000000000
+      internalID: -2658799410468769848
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: AI_sprite_compilation_2_27
+      rect:
+        serializedVersion: 2
+        x: 904
+        y: 515
+        width: 829
+        height: 199
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 86225d62828693040800000000000000
+      internalID: 4627844613759378024
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: AI_sprite_compilation_2_28
+      rect:
+        serializedVersion: 2
+        x: 68
+        y: 173
+        width: 1007
+        height: 231
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a93ac747fac9cf8c0800000000000000
+      internalID: -3964121294605343846
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: AI_sprite_compilation_2_35
+      rect:
+        serializedVersion: 2
+        x: 1171
+        y: 174
+        width: 510
+        height: 221
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9f4f1aa62908de8f0800000000000000
+      internalID: -509609816480418567
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 4a01b816391e68241bc154c471c8335a
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      AI_sprite_compilation_2_0: -961949444936650876
+      AI_sprite_compilation_2_1: 2810186262310075316
+      AI_sprite_compilation_2_10: -8306330356465970940
+      AI_sprite_compilation_2_11: -3882461581435111086
+      AI_sprite_compilation_2_12: -8856821185189534129
+      AI_sprite_compilation_2_13: -9133614455134369043
+      AI_sprite_compilation_2_14: 8569757301977147536
+      AI_sprite_compilation_2_15: 883810283009507856
+      AI_sprite_compilation_2_16: -4634001603595275457
+      AI_sprite_compilation_2_17: 2417603023349364953
+      AI_sprite_compilation_2_18: -5862388807735385410
+      AI_sprite_compilation_2_19: 6180877272744327826
+      AI_sprite_compilation_2_2: 7569770315248298173
+      AI_sprite_compilation_2_20: 60642327204889197
+      AI_sprite_compilation_2_21: -224307990164862164
+      AI_sprite_compilation_2_22: -5077825186057179357
+      AI_sprite_compilation_2_23: -3428003085167201492
+      AI_sprite_compilation_2_24: 8314987069194392550
+      AI_sprite_compilation_2_25: -3818625441356960552
+      AI_sprite_compilation_2_26: -2658799410468769848
+      AI_sprite_compilation_2_27: 4627844613759378024
+      AI_sprite_compilation_2_28: -3964121294605343846
+      AI_sprite_compilation_2_29: -1501097508216282359
+      AI_sprite_compilation_2_3: -9169749034854496767
+      AI_sprite_compilation_2_30: -4884281773132830578
+      AI_sprite_compilation_2_31: -121476221597768822
+      AI_sprite_compilation_2_32: 7097551671348506438
+      AI_sprite_compilation_2_33: 1850848479185052289
+      AI_sprite_compilation_2_34: 3415171322024663520
+      AI_sprite_compilation_2_35: -509609816480418567
+      AI_sprite_compilation_2_36: -6100526586218429525
+      AI_sprite_compilation_2_37: -1073124473
+      AI_sprite_compilation_2_4: 1292609615816246312
+      AI_sprite_compilation_2_5: 7956670858432507836
+      AI_sprite_compilation_2_6: 6565551761435877020
+      AI_sprite_compilation_2_7: -2379014500937598133
+      AI_sprite_compilation_2_8: 8706752509341572125
+      AI_sprite_compilation_2_9: -6195763978715795538
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

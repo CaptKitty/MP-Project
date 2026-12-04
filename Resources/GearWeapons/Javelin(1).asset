@@ -17,6 +17,7 @@ MonoBehaviour:
   meleeReachPattern: 0
   speed: 1
   attack: 50
+  apDamage: 0
   attacktype: ranged
   attacktime: 4
   NextAvailableAttack: 0

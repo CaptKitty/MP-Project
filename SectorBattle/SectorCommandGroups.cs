@@ -31,6 +31,7 @@ namespace ProjectX.SectorBattle
         public bool PlayerControlled;
         public bool MembershipLocked;
         public string DisplayName;
+        public readonly List<SectorCoord> MovementRoute = new List<SectorCoord>();
     }
 
     /// <summary>Command abstraction only. Formations retain all combat state and frontage.</summary>
@@ -54,7 +55,7 @@ namespace ProjectX.SectorBattle
                 commanders[request.Commanders[i].Side] = request.Commanders[i];
             AutoCreate(0); AutoCreate(1); ConsolidateGroups();
             BalanceHomogeneousArmyRoles(0); BalanceHomogeneousArmyRoles(1);
-            RefreshAIFlanker(0); RefreshAIFlanker(1); RefreshLocations();
+            NameGroups(); RefreshAIFlanker(0); RefreshAIFlanker(1); RefreshLocations();
         }
 
         public void LockMembership() { for (int i = 0; i < groups.Count; i++) groups[i].MembershipLocked = true; }
@@ -123,15 +124,28 @@ namespace ProjectX.SectorBattle
             if (group == null || group.MemberFormationIds.Count == 0) return false;
             if (destination.Equals(group.CurrentSector))
             {
-                if (!group.Moving) return false;
-                group.CancelMovementOnTick = true;
+                if (!group.Moving && group.MovementRoute.Count == 0 &&
+                    group.DestinationSector.Equals(group.CurrentSector)) return false;
+                group.CancelMovementOnTick = group.Moving;
                 group.CurrentOrder = SectorGroupOrder.Hold;
+                group.MovementRoute.Clear();
                 group.DestinationSector = group.CurrentSector;
                 return true;
             }
-            if (!Adjacent(group.CurrentSector, destination)) return false;
+            List<SectorCoord> route = FindRoute(group, group.CurrentSector, destination);
+            if (route.Count == 0) return false;
             group.CancelMovementOnTick = false;
             if (group.Moving) CancelMovement(group);
+            group.MovementRoute.Clear(); group.MovementRoute.AddRange(route);
+            group.CurrentOrder = SectorGroupOrder.Move; group.DestinationSector = destination;
+            return IssueNextRouteStep(group);
+        }
+
+        private bool IssueNextRouteStep(SectorCommandGroup group)
+        {
+            if (group == null || group.MovementRoute.Count == 0) return false;
+            SectorCoord destination = group.MovementRoute[0];
+            if (!Adjacent(group.CurrentSector, destination)) return false;
             bool any = false;
             List<SectorFormation> movers = new List<SectorFormation>();
             for (int i = 0; i < group.MemberFormationIds.Count; i++)
@@ -159,7 +173,33 @@ namespace ProjectX.SectorBattle
                 f.MovementPointCarry = Math.Min(sharedCarry, groupCost - 1);
                 f.MovementTicksRemaining = groupCost - f.MovementPointCarry;
             }
-            group.CurrentOrder = SectorGroupOrder.Move; group.DestinationSector = destination; group.Moving = true; return true;
+            group.MovementRoute.RemoveAt(0); group.Moving = true; return true;
+        }
+
+        private List<SectorCoord> FindRoute(SectorCommandGroup group, SectorCoord start, SectorCoord destination)
+        {
+            Queue<SectorCoord> open = new Queue<SectorCoord>();
+            Dictionary<SectorCoord, SectorCoord> previous = new Dictionary<SectorCoord, SectorCoord>();
+            HashSet<SectorCoord> visited = new HashSet<SectorCoord> { start };
+            open.Enqueue(start);
+            while (open.Count > 0)
+            {
+                SectorCoord current = open.Dequeue();
+                foreach (SectorCoord next in AdjacentSectors(current))
+                {
+                    if (visited.Contains(next) || !CanGroupEnter(group, next)) continue;
+                    visited.Add(next); previous[next] = current;
+                    if (next.Equals(destination))
+                    {
+                        List<SectorCoord> route = new List<SectorCoord>();
+                        SectorCoord step = destination;
+                        while (!step.Equals(start)) { route.Add(step); step = previous[step]; }
+                        route.Reverse(); return route;
+                    }
+                    open.Enqueue(next);
+                }
+            }
+            return new List<SectorCoord>();
         }
 
         public bool IssueOrder(int groupId, SectorGroupOrder order)
@@ -198,6 +238,7 @@ namespace ProjectX.SectorBattle
                 }
             }
             group.Moving = false; group.CancelMovementOnTick = false; group.DestinationSector = group.CurrentSector;
+            group.MovementRoute.Clear();
         }
 
         public void Tick()
@@ -215,9 +256,20 @@ namespace ProjectX.SectorBattle
                 if (group.Moving) continue;
                 if (simulation.IsSectorContested(group.CurrentSector))
                 {
+                    if (group.CurrentOrder == SectorGroupOrder.Move)
+                    {
+                        group.MovementRoute.Clear();
+                        group.CurrentOrder = SectorGroupOrder.Hold;
+                    }
                     if (group.CurrentOrder != SectorGroupOrder.Withdraw && !group.PlayerControlled)
                         group.CurrentOrder = SectorGroupOrder.Hold;
                     group.DestinationSector = group.CurrentSector;
+                    continue;
+                }
+                if (group.CurrentOrder == SectorGroupOrder.Move && group.MovementRoute.Count > 0)
+                {
+                    if (!IssueNextRouteStep(group))
+                    { group.MovementRoute.Clear(); group.CurrentOrder = SectorGroupOrder.Hold; group.DestinationSector = group.CurrentSector; }
                     continue;
                 }
                 if (group.CurrentOrder == SectorGroupOrder.Withdraw || group.PlayerControlled && group.CurrentOrder == SectorGroupOrder.Advance)
@@ -416,7 +468,6 @@ namespace ProjectX.SectorBattle
                     BattleSideCommandConfig config = commanders.TryGetValue(formation.Side, out BattleSideCommandConfig found)
                         ? found : new BattleSideCommandConfig { Side = formation.Side, GeneralName = "General", PlayerControlled = false };
                     group = NewGroup(formation.Side, RoleOf(formation), config.GeneralName, config.PlayerControlled);
-                    group.DisplayName = "Command Group " + number;
                     selected[key] = group;
                 }
                 group.MemberFormationIds.Add(formation.Id);
@@ -424,6 +475,7 @@ namespace ProjectX.SectorBattle
             }
             RefreshLocations();
             BalanceHomogeneousArmyRoles(0); BalanceHomogeneousArmyRoles(1);
+            NameGroups();
             NormalizeGroupDeployment();
             AssignAIFlankers(0); AssignAIFlankers(1);
         }
@@ -525,7 +577,7 @@ namespace ProjectX.SectorBattle
             List<SectorFormation> eligible = new List<SectorFormation>();
             foreach (SectorFormation formation in simulation.Formations)
                 if (formation.Active && formation.Side == group.Side && formation.Sector.Equals(group.CurrentSector) &&
-                    !formation.Moving && !formation.Ranged) eligible.Add(formation);
+                    !formation.Moving && !formation.UsingRangedRole) eligible.Add(formation);
             // Crowded support positions retain the least mobile bodies. Faster and lighter
             // formations become the overflow manoeuvre force and look for another flank/rear.
             eligible.Sort((a, b) =>
@@ -552,7 +604,7 @@ namespace ProjectX.SectorBattle
             int occupants = 0;
             foreach (SectorFormation formation in simulation.Formations)
                 if (formation.Active && formation.Side == side && formation.Sector.Equals(position) &&
-                    !formation.Moving && !formation.Ranged) occupants++;
+                    !formation.Moving && !formation.UsingRangedRole) occupants++;
             return Math.Max(0, capacity - occupants);
         }
 
@@ -713,7 +765,8 @@ namespace ProjectX.SectorBattle
                 if (first != null)
                 {
                     group.CurrentSector = first.Sector; group.Moving = moving;
-                    if (!moving && group.CurrentOrder == SectorGroupOrder.Move) group.CurrentOrder = SectorGroupOrder.Hold;
+                    if (!moving && group.CurrentOrder == SectorGroupOrder.Move && group.MovementRoute.Count == 0)
+                        group.CurrentOrder = SectorGroupOrder.Hold;
                     if (!moving && group.CurrentOrder == SectorGroupOrder.Hold) group.DestinationSector = group.CurrentSector;
                 }
             }
@@ -773,7 +826,50 @@ namespace ProjectX.SectorBattle
         private SectorCommandGroup NewGroup(int side, SectorGroupRole role, string general, bool player)
         { SectorCommandGroup group = new SectorCommandGroup { GroupId = nextGroupId++, Side = side, Role = role, GeneralName = general, PlayerControlled = player }; groups.Add(group); return group; }
         private void NameGroups()
-        { Dictionary<string, int> counts = new Dictionary<string, int>(); foreach (SectorCommandGroup group in groups) { string key = group.Side + ":" + group.Role; counts[key] = counts.TryGetValue(key, out int value) ? value + 1 : 1; group.DisplayName = group.Role + " " + counts[key]; } }
+        {
+            Dictionary<string, int> counts = new Dictionary<string, int>();
+            foreach (SectorCommandGroup group in groups)
+            {
+                string primaryRole = RoleLabel(PrimaryRole(group));
+                string key = group.Side + ":" + primaryRole;
+                counts[key] = counts.TryGetValue(key, out int value) ? value + 1 : 1;
+                group.DisplayName = primaryRole + " " + counts[key];
+            }
+        }
+
+        private SectorGroupRole PrimaryRole(SectorCommandGroup group)
+        {
+            Dictionary<SectorGroupRole, int> counts = new Dictionary<SectorGroupRole, int>();
+            for (int i = 0; i < group.MemberFormationIds.Count; i++)
+            {
+                SectorFormation formation = Find(group.MemberFormationIds[i]);
+                if (formation?.Source == null || formation.Combat == null) continue;
+                SectorGroupRole role = RoleOf(formation);
+                counts[role] = counts.TryGetValue(role, out int amount) ? amount + 1 : 1;
+            }
+            SectorGroupRole primary = group.Role; int highest = -1;
+            foreach (KeyValuePair<SectorGroupRole, int> pair in counts)
+                if (pair.Value > highest || pair.Value == highest && pair.Key == group.Role)
+                { primary = pair.Key; highest = pair.Value; }
+            return primary;
+        }
+
+        private static string RoleLabel(SectorGroupRole role)
+        {
+            switch (role)
+            {
+                case SectorGroupRole.HeavyInfantry: return "Heavy Infantry";
+                case SectorGroupRole.LineInfantry: return "Line Infantry";
+                case SectorGroupRole.LightInfantry: return "Light Infantry";
+                case SectorGroupRole.Phalanx: return "Spearmen";
+                case SectorGroupRole.Skirmisher: return "Skirmishers";
+                case SectorGroupRole.MissileInfantry: return "Missile Infantry";
+                case SectorGroupRole.LightCavalry: return "Light Cavalry";
+                case SectorGroupRole.HeavyCavalry: return "Heavy Cavalry";
+                case SectorGroupRole.Large: return "Large Units";
+                default: return role.ToString();
+            }
+        }
         private SectorFormation Find(int id) { foreach (SectorFormation f in simulation.Formations) if (f.Id == id) return f; return null; }
         internal static SectorGroupRole RoleOf(SectorFormation f)
         {

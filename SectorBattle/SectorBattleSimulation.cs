@@ -219,6 +219,7 @@ namespace ProjectX.SectorBattle
             Tick++;
             Commands.Tick();
             ResolveMovement();
+            ResolveOpeningThrowablesOnArrival();
             if (Tick % Math.Max(1, rules.combatIntervalTicks) == 0)
             {
                 List<Attack> attacks = BuildAttacks();
@@ -258,6 +259,66 @@ namespace ProjectX.SectorBattle
             return attacks;
         }
 
+        private void ResolveOpeningThrowablesOnArrival()
+        {
+            List<Attack> throws = new List<Attack>();
+            foreach (SectorState sector in OrderedSectors())
+            {
+                if (Control(sector) != SectorControl.Contested) continue;
+                for (int side = 0; side <= 1; side++)
+                {
+                    List<SectorFormation> arrivals = sector.Formations.FindAll(attacker => attacker.Active &&
+                        attacker.Side == side && attacker.ArrivalTick == Tick && attacker.Combat != null &&
+                        attacker.Combat.OpeningThrowable && attacker.Ammunition > 0 &&
+                        attacker.OpeningVolleyTargets.Count == 0);
+                    List<SectorFormation> enemies = sector.Formations.FindAll(target => target.Active && target.Side != side);
+                    if (arrivals.Count == 0 || enemies.Count == 0) continue;
+                    arrivals.Sort((a, b) => a.Id.CompareTo(b.Id));
+                    enemies.Sort((a, b) =>
+                    {
+                        int strength = a.Strength.CompareTo(b.Strength);
+                        return strength != 0 ? strength : a.Id.CompareTo(b.Id);
+                    });
+                    SectorFormation focus = enemies[0];
+                    int focusedCount = (arrivals.Count + 1) / 2;
+                    List<SectorFormation> spreadTargets = enemies.Count > 1
+                        ? enemies.GetRange(1, enemies.Count - 1) : enemies;
+                    for (int i = 0; i < arrivals.Count; i++)
+                    {
+                        SectorFormation target = i < focusedCount ? focus :
+                            spreadTargets[(i - focusedCount) % spreadTargets.Count];
+                        throws.Add(new Attack { Attacker = arrivals[i], Target = target,
+                            TargetSector = sector.Coordinate, Ranged = true });
+                    }
+                }
+            }
+            Dictionary<int, int> damage = new Dictionary<int, int>();
+            Dictionary<int, int> morale = new Dictionary<int, int>();
+            for (int i = 0; i < throws.Count; i++)
+            {
+                Attack openingThrow = throws[i];
+                SectorFormation attacker = openingThrow.Attacker;
+                attacker.OpeningVolleyTargets.Add(openingThrow.Target.Id);
+                attacker.Ammunition--;
+                int value = Math.Max(1, attacker.Combat.RangedDamage) + Math.Max(0, attacker.Combat.RangedAPDamage);
+                damage[openingThrow.Target.Id] = damage.TryGetValue(openingThrow.Target.Id, out int current)
+                    ? current + value : value;
+                morale[openingThrow.Target.Id] = morale.TryGetValue(openingThrow.Target.Id, out int currentMorale)
+                    ? currentMorale + Math.Max(1, value / 2) : Math.Max(1, value / 2);
+                Emit(SectorPresentationEventType.Attack, attacker, openingThrow.Target, openingThrow.TargetSector,
+                    Name(attacker) + " used its opening throwable on entering contact with " + Name(openingThrow.Target));
+                events[events.Count - 1].Damage = value;
+                events[events.Count - 1].RangedAttack = true;
+                Log(Name(attacker) + " used Opening Throwable against " + Name(openingThrow.Target));
+            }
+            foreach (SectorFormation target in formations)
+            {
+                if (!target.Active) continue;
+                if (damage.TryGetValue(target.Id, out int amount)) target.Strength = Math.Max(0, target.Strength - amount);
+                if (morale.TryGetValue(target.Id, out int moraleDamage)) target.Morale = Math.Max(0, target.Morale - moraleDamage);
+            }
+        }
+
         private void AddPairedAttacks(List<Attack> attacks, List<SectorFormation> a, List<SectorFormation> b,
             SectorCoord targetSector, bool flanking)
         {
@@ -277,7 +338,7 @@ namespace ProjectX.SectorBattle
                 SectorControl wanted = side == 0 ? SectorControl.SideA : SectorControl.SideB;
                 if (Control(source) != wanted) continue;
                 List<SectorFormation> attackers = CombatCapable(source, side);
-                attackers.RemoveAll(item => item.Ranged || item.Moving || committedAttackers.Contains(item.Id));
+                attackers.RemoveAll(item => item.UsingRangedRole || item.Moving || committedAttackers.Contains(item.Id));
                 attackers.Sort(CompareFormation);
                 int count = Math.Min(Math.Max(0, rules.flankFrontage), attackers.Count);
                 if (count <= 0) continue;
@@ -306,7 +367,7 @@ namespace ProjectX.SectorBattle
             SectorControl wanted = side == 0 ? SectorControl.SideA : SectorControl.SideB;
             if (Control(sectors[sourceCoord]) != wanted) return;
             List<SectorFormation> attackers = CombatCapable(sectors[sourceCoord], side);
-            attackers.RemoveAll(item => item.Ranged || item.Moving || committedAttackers.Contains(item.Id)); attackers.Sort(CompareFormation);
+            attackers.RemoveAll(item => item.UsingRangedRole || item.Moving || committedAttackers.Contains(item.Id)); attackers.Sort(CompareFormation);
             int count = Math.Min(Math.Max(0, rules.flankFrontage), attackers.Count);
             for (int i = 0; i < count; i++)
             {
@@ -428,14 +489,6 @@ namespace ProjectX.SectorBattle
                 foreach (ISectorCombatAbility ability in abilities)
                     exhaustion = ability.ModifyExhaustionPercent(exhaustionContext, exhaustion);
                 attack.Attacker.Exhaustion = Math.Min(1000, attack.Attacker.Exhaustion + exhaustion);
-                if (attack.Attacker.Combat.OpeningThrowable && !attack.Ranged &&
-                    attack.Attacker.OpeningVolleyTargets.Add(attack.Target.Id))
-                {
-                    int openingDamage = Math.Max(0, rules.openingVolleyDamage);
-                    damage[attack.Target.Id] += openingDamage;
-                    events[events.Count - 1].Damage += openingDamage;
-                    Log(Name(attack.Attacker) + " used Opening Volley against " + Name(attack.Target));
-                }
             }
             foreach (SectorFormation target in formations)
             {
@@ -678,7 +731,7 @@ namespace ProjectX.SectorBattle
                         SectorControl wanted = side == 0 ? SectorControl.SideA : SectorControl.SideB;
                         if (Control(sectors[sourceCoord]) != wanted) continue;
                         List<SectorFormation> source = CombatCapable(sectors[sourceCoord], side);
-                        source.RemoveAll(item => item.Ranged); source.Sort(CompareFormation);
+                        source.RemoveAll(item => item.UsingRangedRole); source.Sort(CompareFormation);
                         int flankCount = Math.Min(rules.flankFrontage, source.Count);
                         if (flankCount > 0)
                         {
@@ -833,7 +886,7 @@ namespace ProjectX.SectorBattle
             return frontage + Math.Min(recoverablePenalty, specialists);
         }
         private static int CompareFormation(SectorFormation a, SectorFormation b)
-        { int ranged = a.Ranged.CompareTo(b.Ranged); return ranged != 0 ? ranged : a.Id.CompareTo(b.Id); }
+        { int ranged = a.UsingRangedRole.CompareTo(b.UsingRangedRole); return ranged != 0 ? ranged : a.Id.CompareTo(b.Id); }
         private SectorControl Control(SectorState sector)
         { bool a = sector.Formations.Exists(item => item.Active && item.Side == 0), b = sector.Formations.Exists(item => item.Active && item.Side == 1); return a && b ? SectorControl.Contested : a ? SectorControl.SideA : b ? SectorControl.SideB : SectorControl.Empty; }
         private bool HasEnemy(SectorState sector, int side) => sector.Formations.Exists(item => item.Active && item.Side != side);

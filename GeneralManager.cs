@@ -132,7 +132,7 @@ public class GeneralManager : MonoBehaviour
             StartBattle();
             return;
         }
-        if(CityManager.Instance.gameObject.active && Input.GetKeyDown("space"))
+        if(CityManager.Instance.gameObject.activeInHierarchy && Input.GetKeyDown("space"))
         {
             gamepaused = !gamepaused;
         }
@@ -141,7 +141,7 @@ public class GeneralManager : MonoBehaviour
             Timer = (int)Time.time + turntimer;
             if(!gamepaused)
             {
-                if(CityManager.Instance.gameObject.active)
+                if(CityManager.Instance.gameObject.activeInHierarchy)
                 {
                     Turn();      
                 }

@@ -753,7 +753,7 @@ public sealed class DeterministicBattlePresentation : MonoBehaviour
         Material baseMaterial = unitMaterial != null ? unitMaterial : FindArmyUnitMaterial(side);
         if (baseMaterial == null || faction == null) return baseMaterial;
         Color third = unit != null && unit.Mercenary ? unit.nativeSkintone : faction.color3;
-        string key = faction.GetInstanceID() + ":" + (unit != null && unit.Mercenary ? ColorUtility.ToHtmlStringRGBA(third) : "faction");
+        string key = faction.GetEntityId() + ":" + (unit != null && unit.Mercenary ? ColorUtility.ToHtmlStringRGBA(third) : "faction");
         Material material;
         if (factionMaterialCache.TryGetValue(key, out material) && material != null) return material;
         material = new Material(baseMaterial); material.name = baseMaterial.name + " - " + faction.name;

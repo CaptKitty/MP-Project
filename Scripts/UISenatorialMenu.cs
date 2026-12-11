@@ -5,6 +5,10 @@ using UnityEngine.UI;
 
 public sealed class UISenatorialMenu : MonoBehaviour
 {
+    // Edicts are not currently exposed in the Government screen. Keep the underlying
+    // campaign data intact so existing saves and network state remain compatible.
+    private const bool ShowEdictsInGovernment = false;
+
     private GameObject opener;
     private GameObject overlayRoot;
     private RectTransform lawTemplate;
@@ -18,6 +22,7 @@ public sealed class UISenatorialMenu : MonoBehaviour
     private GameObject edictVoteYes;
     private GameObject edictVoteNo;
     private GameObject edictPropose;
+    private GameObject edictSection;
     private int lastRenderedTurn = int.MinValue;
     private bool choosingExtension;
     private int selectedExtensionIndex;
@@ -45,6 +50,8 @@ public sealed class UISenatorialMenu : MonoBehaviour
         allegianceTemplate = FindDescendant(transform, "AllegianceHolderObject") as RectTransform;
         if (allegianceTemplate != null) allegianceTemplate.gameObject.SetActive(false);
         allegianceHeader = ComponentInDescendant<Text>(transform, "AllegianceHeaderName");
+        edictSection = ObjectInDescendant(transform, "Edicts");
+        if (edictSection != null) edictSection.SetActive(ShowEdictsInGovernment);
         edictDetails = ComponentInDescendant<Text>(transform, "EdictDetailsText");
         edictVoteYes = ObjectInDescendant(transform, "EdictVoteYes");
         edictVoteNo = ObjectInDescendant(transform, "EdictVoteNo");
@@ -339,6 +346,13 @@ public sealed class UISenatorialMenu : MonoBehaviour
 
     private void RefreshEdicts()
     {
+        if (!ShowEdictsInGovernment)
+        {
+            choosingExtension = false;
+            if (edictSection != null) edictSection.SetActive(false);
+            return;
+        }
+
         Nation nation = LocalNation();
         PoliticalProposal proposal = PoliticalProposalSystem.CurrentEdict(nation);
         if (choosingExtension && proposal == null)

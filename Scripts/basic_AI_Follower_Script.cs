@@ -15,7 +15,7 @@ public class basic_AI_Follower_Script : base_AI_Script
     }
     public override void Direction(CritterHolder critter)
     {
-        if(TargetEnemy == null || TargetEnemy.active == false)
+        if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
         {
             FindTarget(critter);
         }

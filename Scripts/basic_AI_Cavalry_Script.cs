@@ -18,7 +18,7 @@ public class basic_AI_Cavalry_Script : base_AI_Script
     }
     public override void Direction(CritterHolder critter)
     {
-        if(TargetEnemy == null || TargetEnemy.active == false)
+        if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
         {
             FindTarget(critter);
         }
@@ -48,7 +48,7 @@ public class basic_AI_Cavalry_Script : base_AI_Script
                 Timer = Time.time + FlankTime;
                 FindFlank(critter);
             }
-            if(TargetEnemy == null || TargetEnemy.active == false)
+            if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
             {
                 FindTarget(critter);
             }

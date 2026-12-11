@@ -154,8 +154,42 @@ public static class DiplomacySystem
             }
     }
 
-    // Retained for old scene/event references; defaults now mean Total War.
-    public static void EnsureDefaultPeace() => EnsureDefaultTotalWar();
+    public static void EnsureDefaultPeace()
+    {
+        if (Owners.Instance == null || Owners.Instance.nationlist == null) return;
+        for (int i = 0; i < Owners.Instance.nationlist.Count; i++)
+            for (int j = i + 1; j < Owners.Instance.nationlist.Count; j++)
+            {
+                Nation first = Owners.Instance.nationlist[i], second = Owners.Instance.nationlist[j];
+                if (first == null || second == null) continue;
+
+                // Universal Total War was the old pre-diplomacy default. Remove it,
+                // while preserving any ordinary war that was explicitly declared and
+                // loaded from campaign state.
+                RemoveName(first.TotalWarNationNames, second.name);
+                RemoveName(second.TotalWarNationNames, first.name);
+
+                if (AreFriendly(first, second))
+                {
+                    RemoveName(first.WarNationNames, second.name);
+                    RemoveName(second.WarNationNames, first.name);
+                }
+
+                if (AreAtWar(first, second))
+                {
+                    RemoveName(first.PeaceTreatyNationNames, second.name);
+                    RemoveName(second.PeaceTreatyNationNames, first.name);
+                    continue;
+                }
+
+                if (first.PeaceTreatyNationNames == null)
+                    first.PeaceTreatyNationNames = new System.Collections.Generic.List<string>();
+                if (second.PeaceTreatyNationNames == null)
+                    second.PeaceTreatyNationNames = new System.Collections.Generic.List<string>();
+                AddUniqueName(first.PeaceTreatyNationNames, second.name);
+                AddUniqueName(second.PeaceTreatyNationNames, first.name);
+            }
+    }
 
     private static void AddUniqueName(System.Collections.Generic.List<string> names, string value)
     {

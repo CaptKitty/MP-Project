@@ -314,7 +314,7 @@ public class FormationCombat : MonoBehaviour
         if (disciplinedHoldUntil == 0f)
         {
             // A short deterministic commitment creates a line-holding phase without deadlocking two formations forever.
-            disciplinedHoldUntil = Time.fixedTime + 1.5f + (Mathf.Abs(gameObject.GetInstanceID()) % 100) / 100f * 1.5f;
+            disciplinedHoldUntil = Time.fixedTime + 1.5f + (Mathf.Abs(gameObject.GetEntityId().GetHashCode()) % 100) / 100f * 1.5f;
         }
         if (disciplinedHoldUntil > 0f && Time.fixedTime < disciplinedHoldUntil) return true;
         disciplinedHoldUntil = -1f;

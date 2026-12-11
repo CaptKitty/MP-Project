@@ -20,7 +20,7 @@ public class basic_Skirmish_Ranged_AI_script_ammo : basic_Ranged_AI_script_ammo
     }
     public override void Direction(CritterHolder critter)
     {
-        if(TargetEnemy == null || TargetEnemy.active == false)
+        if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
         {
             FindTarget(critter);
         }
@@ -50,7 +50,7 @@ public class basic_Skirmish_Ranged_AI_script_ammo : basic_Ranged_AI_script_ammo
                 critter.modifierlist.Add(modifier);
                 HasGained = true;
             }
-            if(TargetEnemy == null || TargetEnemy.active == false)
+            if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
             {
                 FindTarget(critter);
             }

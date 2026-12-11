@@ -81,7 +81,7 @@ public class GlobalManager : MonoBehaviour
         if(Input.GetKeyDown("f"))
         {
             var a = faithmap.gameObject.transform.parent.gameObject;
-            if(a.active == true)
+            if(a.activeInHierarchy)
             {
                 a.SetActive(false);
             }
@@ -90,7 +90,7 @@ public class GlobalManager : MonoBehaviour
                 a.SetActive(true);
             }
         }
-        if(faithmap.gameObject.transform.parent.gameObject.active)
+        if(faithmap.gameObject.transform.parent.gameObject.activeInHierarchy)
         {
             foreach (Vector3Int position in ownermap.cellBounds.allPositionsWithin)
             {

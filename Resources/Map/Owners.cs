@@ -71,7 +71,7 @@ public class Owners : MonoBehaviour
                 nation.faction = SessionManager.Instance.HostFaction;
             }
         }
-        DiplomacySystem.EnsureDefaultTotalWar();
+        DiplomacySystem.EnsureDefaultPeace();
 
         provincedict = new Dictionary<string, Province>();
         provincedictcolor = new Dictionary<Color32, Province>();
@@ -223,6 +223,17 @@ public class Owners : MonoBehaviour
         }
 
         if (CampaignPaused) return;
+
+        // Campaign decisions are deliberately throttled below, but moving the visible
+        // army transforms at that same rate makes them sit still for several rendered
+        // frames and then jump. Advance movement every physics tick and scale it by the
+        // requested simulation speed so the effective travel speed remains unchanged.
+        foreach (FieldArmyHolder army in armylist)
+        {
+            if (army != null)
+                army.AdvanceMovement(CampaignSimulationSpeed);
+        }
+
         campaignStepAccumulator += Mathf.Max(0.01f, CampaignSimulationSpeed);
         int steps = 0;
         while (campaignStepAccumulator >= 1f && steps++ < 8)
@@ -1101,7 +1112,7 @@ public class Province
         if (capacity <= 0) return 0;
         List<Province> regionProvinces = GetOccupiedRegionProvinces(army.fieldArmy.nation);
         List<ProvinceLevyEntitlement> available = GetAvailableRegionLevies(army.fieldArmy.nation);
-        string armyKey = !string.IsNullOrEmpty(army.NetworkArmyId) ? army.NetworkArmyId : army.GetInstanceID().ToString();
+        string armyKey = !string.IsNullOrEmpty(army.NetworkArmyId) ? army.NetworkArmyId : army.GetEntityId().ToString();
         bool allIn = allowAllInSecondClick && levyAllInArmedArmyId == armyKey;
         bool skippedForFood = false;
         if (allIn) levyAllInArmedArmyId = null;
@@ -1132,7 +1143,7 @@ public class Province
         List<Province> accessibleProvinces = GetLocalAndAdjacentRegionProvinces(owner);
         List<ProvinceLevyEntitlement> available = GetAvailableLocalAndAdjacentRegionLevies(owner);
         string armyKey = !string.IsNullOrEmpty(army.NetworkArmyId)
-            ? army.NetworkArmyId : army.GetInstanceID().ToString();
+            ? army.NetworkArmyId : army.GetEntityId().ToString();
         bool allIn = allowAllInSecondClick && levyAllInArmedArmyId == armyKey;
         bool skippedForFood = false;
         if (allIn) levyAllInArmedArmyId = null;

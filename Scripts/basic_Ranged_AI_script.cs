@@ -17,7 +17,7 @@ public class basic_Ranged_AI_script : base_AI_Script
     }
     public override void Direction(CritterHolder critter)
     {
-        if(TargetEnemy == null || TargetEnemy.active == false)
+        if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
         {
             FindTarget(critter);
         }
@@ -42,7 +42,7 @@ public class basic_Ranged_AI_script : base_AI_Script
     {
         if(critter.online == true)
         {
-            if(TargetEnemy == null || TargetEnemy.active == false)
+            if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
             {
                 FindTarget(critter);
             }

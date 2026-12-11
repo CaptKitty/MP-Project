@@ -23,7 +23,7 @@ public class basic_Ranged_AI_script_ammo : base_AI_Script
     }
     public override void Direction(CritterHolder critter)
     {
-        if(TargetEnemy == null || TargetEnemy.active == false)
+        if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
         {
             FindTarget(critter);
         }
@@ -53,7 +53,7 @@ public class basic_Ranged_AI_script_ammo : base_AI_Script
                 critter.modifierlist.Add(modifier);
                 HasGained = true;
             }
-            if(TargetEnemy == null || TargetEnemy.active == false)
+            if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
             {
                 FindTarget(critter);
             }

@@ -266,9 +266,9 @@ public class CampaignSaveData
             nation.faction.Flaglist = new List<string>(state.flags ?? new List<string>());
             nation.faction.Set();
         }
-        // Migrate older saves into the current pre-diplomacy mode and normalize
-        // every diplomatic bloc after all tributary master links have loaded.
-        DiplomacySystem.EnsureDefaultTotalWar();
+        // Remove the former universal Total War default while retaining any ordinary
+        // wars explicitly recorded in the save.
+        DiplomacySystem.EnsureDefaultPeace();
         foreach (SavedProvince state in provinces)
         {
             Province province = Owners.Instance.provincelist.Find(item => item.name == state.name);

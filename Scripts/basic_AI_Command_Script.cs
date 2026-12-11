@@ -29,7 +29,7 @@ public class basic_AI_Command_Script : base_AI_Script
     }
     public override void Direction(CritterHolder critter)
     {
-        if(TargetEnemy == null || TargetEnemy.active == false)
+        if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
         {
             FindTarget(critter);
         }
@@ -109,7 +109,7 @@ public class basic_AI_Command_Script : base_AI_Script
                 GrabAllSubjects(critter);
                 HasCommanded = true;
             }
-            if(TargetEnemy == null || TargetEnemy.active == false)
+            if(TargetEnemy == null || !TargetEnemy.activeInHierarchy)
             {
                 FindTarget(critter);
             }

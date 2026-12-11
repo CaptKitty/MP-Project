@@ -396,11 +396,11 @@ public class BattleManager1 : BattleManager
             int enemyalive = 0;
             foreach (var item in enemylist)
             {
-                if(item.GetComponent<CritterHolder>().IsthisAI && item.active)
+                if(item.GetComponent<CritterHolder>().IsthisAI && item.activeInHierarchy)
                 {
                     friendlyalive++;
                 }
-                if(!item.GetComponent<CritterHolder>().IsthisAI && item.active)
+                if(!item.GetComponent<CritterHolder>().IsthisAI && item.activeInHierarchy)
                 {
                     enemyalive++;
                 }
@@ -435,13 +435,13 @@ public class BattleManager1 : BattleManager
 
                 foreach (var item in enemylist)
                 {
-                    if (item.GetComponent<CritterHolder>().IsthisAI && item.active)
+                    if (item.GetComponent<CritterHolder>().IsthisAI && item.activeInHierarchy)
                     {
                         FieldArmyHolder.PlayerFieldArmy.AddTroop(name: item.GetComponent<CritterHolder>().typename);
                     }
                     if (SessionManager.Instance.savedFieldArmy != null)
                     {
-                        if (!item.GetComponent<CritterHolder>().IsthisAI && item.active)
+                        if (!item.GetComponent<CritterHolder>().IsthisAI && item.activeInHierarchy)
                         {
                             SessionManager.Instance.savedFieldArmy.AddTroop(name: item.GetComponent<CritterHolder>().typename);
                         }

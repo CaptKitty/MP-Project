@@ -32,6 +32,8 @@ namespace ProjectX.SectorBattle
         private readonly Dictionary<SectorCoord, RectTransform> sectorRects = new Dictionary<SectorCoord, RectTransform>();
         private readonly Dictionary<SectorCoord, Text> sectorLabels = new Dictionary<SectorCoord, Text>();
         private readonly Dictionary<int, Image> formationViews = new Dictionary<int, Image>();
+        private readonly Dictionary<int, Image> fallenViews = new Dictionary<int, Image>();
+        private readonly List<FallenVisual> fallen = new List<FallenVisual>();
         private readonly Dictionary<int, bool> lastUsedRangedWeapon = new Dictionary<int, bool>();
         private readonly List<Image> projectilePool = new List<Image>();
         private readonly Dictionary<int, SectorCommandCardView> commandCards = new Dictionary<int, SectorCommandCardView>();
@@ -56,6 +58,15 @@ namespace ProjectX.SectorBattle
         private readonly bool inspectorsEnabled = false;
         private float campaignSpeedBeforeBattle = .25f;
         private static Sprite markerSprite;
+
+        private sealed class FallenVisual
+        {
+            public int FormationId, Tick, Sequence, Side;
+            public UnitSaveData Unit;
+            public Vector2 Position;
+            public bool FaceLeft;
+            public float Angle;
+        }
 
         public void Initialize(SectorBattleCampaignManager owner)
         {
@@ -209,6 +220,7 @@ namespace ProjectX.SectorBattle
             if (selected != null && selected != battle)
             { manager?.SetManualTickMode(selected, false); DisableProjectiles(); }
             selected = battle; consumedEvents = 0; pinnedId = hoveredId = -1;
+            ClearFallenPresentation();
             lastUsedRangedWeapon.Clear();
             selectedGroupId = -1; replayMode = replayPlaying = false; replayIndex = 0;
             SetAutoAdvance(false);
@@ -425,14 +437,18 @@ namespace ProjectX.SectorBattle
             List<SectorDebugState> sectors = frame != null ? frame.Sectors : simulation.GetDebugState();
             for (int i = 0; i < sectors.Count; i++) RefreshSector(sectors[i]);
             List<SectorFormationPresentationState> formations = frame != null ? frame.Formations : simulation.GetPresentationState();
+            RebuildFallenThroughTick(shownTick);
+            RefreshFallen(shownTick);
             HashSet<int> visible = new HashSet<int>();
             for (int i = 0; i < formations.Count; i++)
             {
                 SectorFormationPresentationState state = formations[i];
                 if (state.State == SectorFormationState.Withdrawn) continue;
-                visible.Add(state.FormationId);
-                if (state.State == SectorFormationState.Destroyed || state.Strength <= 0) RefreshCorpse(state);
-                else RefreshFormation(state, formations, sectors);
+                if (state.State != SectorFormationState.Destroyed && state.Strength > 0)
+                {
+                    visible.Add(state.FormationId);
+                    RefreshFormation(state, formations, sectors);
+                }
             }
             foreach (KeyValuePair<int, Image> pair in formationViews) pair.Value.gameObject.SetActive(visible.Contains(pair.Key));
             ApplyFormationDrawOrder();
@@ -487,26 +503,72 @@ namespace ProjectX.SectorBattle
             if (marker != null) marker.enabled = false;
         }
 
-        private void RefreshCorpse(SectorFormationPresentationState state)
+        private void RebuildFallenThroughTick(int shownTick)
         {
-            Image image = AcquireFormation(state.FormationId); image.gameObject.SetActive(true); image.raycastTarget = false;
-            LayeredBattleUnitVisual art = image.GetComponent<LayeredBattleUnitVisual>();
-            art.Configure(state.Unit, GetFactionMaterial(state)); art.Status = FormationStatus.Destroyed; art.Attacking = false;
-            art.SetHorizontalFacing(state.Side == 1);
-            art.SetPresentationFallen(true, state.FormationId % 2 == 0 ? 90f : -90f);
-            art.SetContinuousCheer(false); art.DropEquipment(state.FormationId % 2 == 0 ? 1f : -1f);
-            SectorFormationView view = image.GetComponent<SectorFormationView>(); view.Bind(state.FormationId, this);
-            int seed = Math.Abs(state.FormationId * 37 + 17);
-            Vector2 sectorSize = SectorSize(state.Sector);
-            view.Target = SectorCentre(state.Sector) + new Vector2(
-                Mathf.Lerp(-sectorSize.x * .29f, sectorSize.x * .29f, (seed % 101) / 100f),
-                Mathf.Lerp(-sectorSize.y * .35f, sectorSize.y * .18f, ((seed / 11) % 101) / 100f));
-            float corpseScale = state.Unit != null && state.Unit.Huge ? 2f :
-                state.Unit != null && state.Unit.Big ? 1.2f : 1f;
-            image.rectTransform.sizeDelta = Vector2.one * 45f * corpseScale * FormationVisualScale;
-            image.color = new Color(.72f, .72f, .68f, .9f);
-            Outline marker = image.GetComponent<Outline>();
-            if (marker != null) marker.enabled = false;
+            fallen.Clear();
+            if (selected == null || selected.Replay.Count < 2) return;
+            HashSet<int> recorded = new HashSet<int>();
+            int sequence = 0;
+            for (int frameIndex = 1; frameIndex < selected.Replay.Count; frameIndex++)
+            {
+                SectorReplayFrame current = selected.Replay[frameIndex];
+                if (current.Tick > shownTick) break;
+                SectorReplayFrame previous = selected.Replay[frameIndex - 1];
+                for (int i = 0; i < current.Formations.Count; i++)
+                {
+                    SectorFormationPresentationState now = current.Formations[i];
+                    if (now.Strength > 0 && now.State != SectorFormationState.Destroyed || recorded.Contains(now.FormationId)) continue;
+                    SectorFormationPresentationState before = previous.Formations.Find(item => item.FormationId == now.FormationId);
+                    if (before == null || before.Strength <= 0 || before.State == SectorFormationState.Destroyed) continue;
+
+                    // This is deliberately the previous frame's displayed ground point. Formation
+                    // membership and frontage have not yet been recomputed around the empty slot.
+                    Vector2 position = FormationPosition(before, previous.Formations, previous.Sectors);
+                    int seed = unchecked(now.FormationId * 73856093 ^ current.Tick * 19349663);
+                    float backline = before.Side == 0 ? -1f : 1f;
+                    position += new Vector2(backline * (2f + Mathf.Abs(seed % 4)), (Mathf.Abs(seed / 7) % 7) - 3f);
+                    fallen.Add(new FallenVisual
+                    {
+                        FormationId = now.FormationId, Tick = current.Tick, Sequence = sequence++, Side = before.Side,
+                        Unit = before.Unit, Position = position, FaceLeft = FacingLeft(before),
+                        Angle = (seed & 1) == 0 ? 86f + Mathf.Abs(seed % 9) : -86f - Mathf.Abs(seed % 9)
+                    });
+                    recorded.Add(now.FormationId);
+                }
+            }
+        }
+
+        private void RefreshFallen(int shownTick)
+        {
+            HashSet<int> visible = new HashSet<int>();
+            for (int i = 0; i < fallen.Count; i++)
+            {
+                FallenVisual casualty = fallen[i];
+                if (casualty.Tick > shownTick) continue;
+                visible.Add(casualty.FormationId);
+                Image image = AcquireFallen(casualty.FormationId); image.gameObject.SetActive(true);
+                LayeredBattleUnitVisual art = image.GetComponent<LayeredBattleUnitVisual>();
+                SectorFormationPresentationState materialState = new SectorFormationPresentationState
+                    { FormationId = casualty.FormationId, Side = casualty.Side, Unit = casualty.Unit };
+                art.Configure(casualty.Unit, GetFactionMaterial(materialState));
+                art.Status = FormationStatus.Destroyed; art.Attacking = false;
+                art.SetHorizontalFacing(casualty.FaceLeft); art.SetPresentationFallen(true, casualty.Angle);
+                art.SetContinuousCheer(false); art.DropEquipment(casualty.Angle >= 0f ? 1f : -1f);
+                image.rectTransform.anchoredPosition = casualty.Position;
+                float scale = casualty.Unit != null && casualty.Unit.Huge ? 2f :
+                    casualty.Unit != null && casualty.Unit.Big ? 1.2f : 1f;
+                image.rectTransform.sizeDelta = Vector2.one * 45f * scale * FormationVisualScale;
+                image.color = Color.white;
+            }
+            foreach (KeyValuePair<int, Image> pair in fallenViews)
+                pair.Value.gameObject.SetActive(visible.Contains(pair.Key));
+        }
+
+        private static bool FacingLeft(SectorFormationPresentationState state)
+        {
+            bool faceLeft = state.Side == 1;
+            if (!state.TargetSector.Equals(state.Sector)) faceLeft = (int)state.TargetSector.Depth < (int)state.Sector.Depth;
+            return faceLeft;
         }
 
         private Vector2 FormationPosition(SectorFormationPresentationState state,
@@ -554,6 +616,11 @@ namespace ProjectX.SectorBattle
 
         private void ApplyFormationDrawOrder()
         {
+            // Terrain objects are authored before these runtime visuals. Old casualties are placed
+            // first, then newer casualties, and living formations last so replacements stay readable.
+            foreach (FallenVisual casualty in fallen.OrderBy(item => item.Sequence))
+                if (fallenViews.TryGetValue(casualty.FormationId, out Image corpse) && corpse.gameObject.activeSelf)
+                    corpse.transform.SetAsLastSibling();
             List<Image> visible = formationViews.Values
                 .Where(image => image != null && image.gameObject.activeSelf)
                 .OrderByDescending(image =>
@@ -970,6 +1037,23 @@ namespace ProjectX.SectorBattle
             Outline marker = root.GetComponent<Outline>(); marker.enabled = false;
             image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(.5f, .5f);
             formationViews[id] = image; return image;
+        }
+
+        private Image AcquireFallen(int id)
+        {
+            if (fallenViews.TryGetValue(id, out Image existing)) return existing;
+            GameObject root = new GameObject("Fallen Soldier " + id, typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(LayeredBattleUnitVisual));
+            root.transform.SetParent(field, false);
+            Image image = root.GetComponent<Image>(); image.raycastTarget = false; image.preserveAspect = true;
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            fallenViews[id] = image; return image;
+        }
+
+        private void ClearFallenPresentation()
+        {
+            fallen.Clear();
+            foreach (Image image in fallenViews.Values) if (image != null) image.gameObject.SetActive(false);
         }
 
         private Text AcquireArrow(int index)

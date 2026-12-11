@@ -19,8 +19,9 @@ public class General_GActionMove : General_GAction
     }
     public override bool Execute()
     {
-        //Debug.Log("Walking");
-        if(generalBrainy.army.Move())
+        // Owners advances the transform every physics tick. This action only waits for
+        // that movement to reach its destination, keeping AI planning on campaign ticks.
+        if(generalBrainy.army.IsTargetNull())
         {
             running = false;
             //Debug.LogError("Arrived!");

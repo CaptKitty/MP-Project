@@ -418,7 +418,7 @@ public class UIElement : MonoBehaviour
             foreach (ArmyReserves reserve in army.fieldArmy.USDReserves)
             {
                 if (reserve == null || reserve.USD == null || reserve.amount <= 0) continue;
-                hash = hash * 31 + reserve.USD.GetInstanceID();
+                hash = hash * 31 + reserve.USD.GetEntityId().GetHashCode();
                 hash = hash * 31 + reserve.amount;
             }
             army.fieldArmy.ReconcileFormationRecords();

@@ -349,7 +349,8 @@ public class FieldArmyHolder : MonoBehaviour
         if (!IsPlayer && CancelStaleAITarget()) return;
         if (IsPlayer && target.x + target.y != 0)
         {
-            Move();
+            // Movement is advanced every physics tick by Owners. Campaign steps only
+            // handle decisions and other lower-frequency simulation work.
             return;
         }
         generalbrain.Think();
@@ -372,7 +373,13 @@ public class FieldArmyHolder : MonoBehaviour
         if (generalbrain != null) generalbrain.CancelCurrentGoal();
         return true;
     }
-    public bool Move()
+    public void AdvanceMovement(float simulationSpeed)
+    {
+        if (flaglist.Contains("Battle") || IsTargetNull()) return;
+        Move(Mathf.Max(0f, simulationSpeed));
+    }
+
+    public bool Move(float movementScale = 1f)
     {
         var heading = transform.position - new Vector3((target.x - adjustment.x) * modification.x, (target.y - adjustment.y) * modification.y, 0);
         var distance = heading.magnitude;
@@ -420,7 +427,8 @@ public class FieldArmyHolder : MonoBehaviour
         }
         var direction = heading / distance;
         float battleFatigueMultiplier = Owners.Instance != null && Owners.Instance.turncounter < MovementPenaltyUntilTurn ? .5f : 1f;
-        transform.localPosition -= direction * Time.deltaTime * speed * battleFatigueMultiplier;
+        float step = Time.fixedDeltaTime * speed * battleFatigueMultiplier * movementScale;
+        transform.localPosition -= direction * Mathf.Min(step, distance);
         //Debug.Log("Walking");
         return false;
     }
